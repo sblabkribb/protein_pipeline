@@ -1,0 +1,6 @@
+# ANARCII numbering worker, deployed on the GPU host (bop).
+#
+# torch comes with anarcii. On a GPU host the CUDA build is what you want; on a
+# CPU-only host install it from https://download.pytorch.org/whl/cpu first to
+# avoid pulling ~5 GB of nvidia-* wheels.
+anarcii==2.0.8
