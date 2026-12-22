@@ -31,6 +31,8 @@ from .clients.local_http import LocalHTTPMMseqsClient
 from .clients.local_http import LocalHTTPRFD3Client
 from .clients.local_http import LocalHTTPRosettaRelaxClient
 from .clients.thermomp import LocalHTTPThermoMPNNClient
+from .clients.ligandmpnn import LigandMPNNClient
+from .clients.placer import PlacerClient
 from .queue_eta_hook import record_job_duration
 from .config import load_config
 from .model_providers import ModelProviderStore
@@ -278,6 +280,27 @@ def build_runner(*, provider_user: str | None = None) -> PipelineRunner:
     if cfg.gemini.api_key:
         gemini = GeminiClient(api_key=cfg.gemini.api_key, model_name=cfg.gemini.model_name)
 
+    # LigandMPNN and PLACER are GPU HTTP workers only: both read an install
+    # that already sits on the lab's GPU host, so there is no serverless image
+    # of either to fall back to.
+    ligandmpnn = None
+    ligandmpnn_provider = _provider(provider_store, "ligandmpnn", provider_user)
+    if _provider_is_http(ligandmpnn_provider):
+        ligandmpnn = LigandMPNNClient(
+            gpu_url=ligandmpnn_provider["base_url"],
+            gpu_token=ligandmpnn_provider.get("token") or None,
+            gpu_timeout_s=float(ligandmpnn_provider.get("timeout_s") or 21600),
+        )
+
+    placer = None
+    placer_provider = _provider(provider_store, "placer", provider_user)
+    if _provider_is_http(placer_provider):
+        placer = PlacerClient(
+            gpu_url=placer_provider["base_url"],
+            gpu_token=placer_provider.get("token") or None,
+            gpu_timeout_s=float(placer_provider.get("timeout_s") or 21600),
+        )
+
     return PipelineRunner(
         output_root=cfg.output_root,
         mmseqs=mmseqs,
@@ -290,6 +313,8 @@ def build_runner(*, provider_user: str | None = None) -> PipelineRunner:
         diffdock=diffdock,
         rosetta_relax=rosetta_relax,
         thermomp=thermomp,
+        ligandmpnn=ligandmpnn,
+        placer=placer,
         esm_embedding=esm_embedding,
         gemini=gemini,
     )
