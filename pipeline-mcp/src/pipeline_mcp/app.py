@@ -31,6 +31,8 @@ from .clients.local_http import LocalHTTPMMseqsClient
 from .clients.local_http import LocalHTTPRFD3Client
 from .clients.local_http import LocalHTTPRosettaRelaxClient
 from .clients.thermomp import LocalHTTPThermoMPNNClient
+from .clients.ligandmpnn import LigandMPNNClient
+from .clients.placer import PlacerClient
 from .queue_eta_hook import record_job_duration
 from .config import load_config
 from .model_providers import ModelProviderStore
@@ -190,6 +192,19 @@ def build_runner(*, provider_user: str | None = None) -> PipelineRunner:
     elif cfg.runpod.rfd3_endpoint_id:
         rfd3 = RFD3RunPodClient(runpod=runpod, endpoint_id=cfg.runpod.rfd3_endpoint_id)
 
+    # BioEmu2 speaks the v1 worker's payload and reply, so the same client
+    # class serves it; only the endpoint differs.  Kept as a separate client
+    # rather than swapping the v1 one out, so a run picks a version instead of
+    # the whole deployment changing under everybody.
+    bioemu2 = None
+    bioemu2_provider = _provider(provider_store, "bioemu2", provider_user)
+    if _provider_is_http(bioemu2_provider):
+        bioemu2 = LocalHTTPBioEmuClient(
+            base_url=bioemu2_provider["base_url"],
+            token=bioemu2_provider.get("token") or None,
+            timeout_s=float(bioemu2_provider.get("timeout_s") or 21600),
+        )
+
     bioemu = None
     bioemu_provider = _provider(provider_store, "bioemu", provider_user)
     if _provider_is_http(bioemu_provider):
@@ -278,6 +293,27 @@ def build_runner(*, provider_user: str | None = None) -> PipelineRunner:
     if cfg.gemini.api_key:
         gemini = GeminiClient(api_key=cfg.gemini.api_key, model_name=cfg.gemini.model_name)
 
+    # LigandMPNN and PLACER are GPU HTTP workers only: both read an install
+    # that already sits on the lab's GPU host, so there is no serverless image
+    # of either to fall back to.
+    ligandmpnn = None
+    ligandmpnn_provider = _provider(provider_store, "ligandmpnn", provider_user)
+    if _provider_is_http(ligandmpnn_provider):
+        ligandmpnn = LigandMPNNClient(
+            gpu_url=ligandmpnn_provider["base_url"],
+            gpu_token=ligandmpnn_provider.get("token") or None,
+            gpu_timeout_s=float(ligandmpnn_provider.get("timeout_s") or 21600),
+        )
+
+    placer = None
+    placer_provider = _provider(provider_store, "placer", provider_user)
+    if _provider_is_http(placer_provider):
+        placer = PlacerClient(
+            gpu_url=placer_provider["base_url"],
+            gpu_token=placer_provider.get("token") or None,
+            gpu_timeout_s=float(placer_provider.get("timeout_s") or 21600),
+        )
+
     return PipelineRunner(
         output_root=cfg.output_root,
         mmseqs=mmseqs,
@@ -287,9 +323,12 @@ def build_runner(*, provider_user: str | None = None) -> PipelineRunner:
         af2=af2,
         rfd3=rfd3,
         bioemu=bioemu,
+        bioemu2=bioemu2,
         diffdock=diffdock,
         rosetta_relax=rosetta_relax,
         thermomp=thermomp,
+        ligandmpnn=ligandmpnn,
+        placer=placer,
         esm_embedding=esm_embedding,
         gemini=gemini,
     )

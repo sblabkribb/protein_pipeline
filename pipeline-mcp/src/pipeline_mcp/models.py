@@ -125,6 +125,22 @@ class PipelineRequest:
     sampling_temp: float = 0.1
     seed: int = 0
 
+    # LigandMPNN runs BESIDE ProteinMPNN, it does not replace it. With this
+    # on, both models design the same backbone under the same fixed positions
+    # and the two sets of sequences are filtered together, so a tier can be
+    # compared on what the ligand context was worth.
+    ligandmpnn_use: bool = False
+    # 0 means "as many as ProteinMPNN is asked for" (num_seq_per_tier).
+    ligandmpnn_num_seq_per_tier: int = 0
+    ligandmpnn_model_type: str = "ligand_mpnn"
+    ligandmpnn_checkpoint: str = ""
+    ligandmpnn_sampling_temp: float = 0.1
+    # false designs without looking at the ligand, which is what ProteinMPNN
+    # does. It is here to measure what the ligand context is worth.
+    ligandmpnn_use_atom_context: bool = True
+    ligandmpnn_use_side_chain_context: bool = False
+    ligandmpnn_ligand_cutoff: float = 8.0
+
     soluprot_cutoff: float = 0.5
     pi_min: float | None = None
     pi_max: float | None = None

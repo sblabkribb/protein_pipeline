@@ -62,6 +62,7 @@ from .sequence_liabilities import summarize_gate
 from .sequence_liabilities import liability_gate_report
 from .clients.mmseqs import MMseqsClient
 from .clients.proteinmpnn import ProteinMPNNClient
+from .clients.ligandmpnn import LigandMPNNClient
 from .clients.soluprot import SoluProtClient
 from .clients.thermomp import LocalHTTPThermoMPNNClient
 from .models import PipelineRequest
@@ -2546,6 +2547,18 @@ def _diffdock_requested(request: PipelineRequest) -> bool:
     )
 
 
+def _wants_bioemu2(model_name: str | None) -> bool:
+    """Whether this run asked for BioEmu2 rather than BioEmu v1.
+
+    Carried on the existing bioemu_model_name knob instead of a new switch:
+    that field is already in the run schema, already parsed, and already
+    reaches here, so the site can select v2 today.  Anything that does not name
+    v2 stays on v1, which is what every existing run does.
+    """
+    name = str(model_name or "").strip().lower().replace("_", "").replace("-", "")
+    return name.startswith("bioemu2")
+
+
 def _bioemu_active(request: PipelineRequest) -> bool:
     return bool(request.bioemu_use)
 
@@ -3990,10 +4003,15 @@ class PipelineRunner:
     af2: Any | None = None
     rfd3: Any | None = None
     bioemu: Any | None = None
+    bioemu2: Any | None = None
     diffdock: Any | None = None
     rosetta_relax: Any | None = None
     thermomp: LocalHTTPThermoMPNNClient | None = None
     esm_embedding: Any | None = None
+    # A second design source beside proteinmpnn, and the ligand-placement
+    # model. Both are optional: None simply means the run does not use them.
+    ligandmpnn: LigandMPNNClient | None = None
+    placer: Any | None = None
     gemini: Any | None = None
 
     def run(
@@ -6145,9 +6163,15 @@ class PipelineRunner:
                         detail=f"dry_run structures={len(bioemu_backbones)}",
                     )
                 else:
-                    if self.bioemu is None:
+                    bioemu_client = (
+                        self.bioemu2 if _wants_bioemu2(bioemu_model_name) else self.bioemu
+                    )
+                    if bioemu_client is None:
+                        wanted = "BioEmu2" if _wants_bioemu2(bioemu_model_name) else "BioEmu"
                         raise RuntimeError(
-                            "BioEmu endpoint is not configured (set BIOEMU_ENDPOINT_ID)"
+                            f"{wanted} endpoint is not configured "
+                            f"(bioemu_model_name={bioemu_model_name!r}). "
+                            "Register it with pipeline.model_provider_update."
                         )
 
                     runpod_job_path = bioemu_dir / "runpod_job.json"
@@ -6688,7 +6712,7 @@ class PipelineRunner:
                                 )
 
                             try:
-                                bioemu_out = self.bioemu.sample(
+                                bioemu_out = bioemu_client.sample(
                                     sequence=bioemu_sequence,
                                     num_samples=attempt_num_samples,
                                     batch_size_100=bioemu_batch_size_100,
@@ -6707,7 +6731,7 @@ class PipelineRunner:
                             except TypeError as exc:
                                 if "resume_job_id" not in str(exc):
                                     raise
-                                bioemu_out = self.bioemu.sample(
+                                bioemu_out = bioemu_client.sample(
                                     sequence=bioemu_sequence,
                                     num_samples=attempt_num_samples,
                                     batch_size_100=bioemu_batch_size_100,
@@ -9955,6 +9979,48 @@ class PipelineRunner:
                     if mpnn_rec and mpnn_recovery is None:
                         mpnn_recovery = mpnn_rec
 
+                    if request.ligandmpnn_use:
+                        # A second source for the SAME backbone and the SAME
+                        # fixed positions. Its designs join this tier's, with
+                        # ids of their own so the two sets cannot collide.
+                        try:
+                            lm_samples = self._run_ligandmpnn(
+                                bb_tier_dir,
+                                request,
+                                pdb_text=proteinmpnn_pdb_text,
+                                tier_str=tier_str,
+                                design_chains=ctx_design_chains,
+                                fixed_positions_by_chain=fixed_positions_by_chain,
+                                on_job_id=lambda job_id, bb_id=ctx["id"]: set_status(
+                                    paths,
+                                    stage=f"ligandmpnn_{tier_str}",
+                                    state="running",
+                                    detail=f"job_id={job_id} backbone={bb_id}",
+                                ),
+                            )
+                            samples = list(samples) + list(lm_samples)
+                        except Exception as exc:
+                            # The tier keeps the ProteinMPNN designs it already
+                            # has; losing the second source is not worth losing
+                            # the run over.
+                            ligandmpnn_error = str(exc)
+                            errors.append(
+                                f"LigandMPNN (tier {tier_str}, backbone {ctx['id']}): {exc}"
+                            )
+                            set_status(
+                                paths,
+                                stage=f"ligandmpnn_{tier_str}",
+                                state="failed",
+                                detail=str(exc)[:400],
+                            )
+                        else:
+                            set_status(
+                                paths,
+                                stage=f"ligandmpnn_{tier_str}",
+                                state="completed",
+                                detail=f"{len(lm_samples)} sequences",
+                            )
+
                     if not multi_backbone:
                         mutation_paths = write_mutation_reports(
                             tier_dir,
@@ -12979,6 +13045,135 @@ class PipelineRunner:
             },
         )
         return tsv, a3m
+
+    def _run_ligandmpnn(
+        self,
+        tier_dir: Path,
+        request: PipelineRequest,
+        *,
+        pdb_text: str,
+        tier_str: str,
+        design_chains: list[str] | None,
+        fixed_positions_by_chain: dict[str, list[int]],
+        on_job_id: Callable[[str], None] | None = None,
+    ) -> list[SequenceRecord]:
+        """Design the same backbone a second time, with the ligand in view.
+
+        This runs NEXT TO _run_proteinmpnn, never instead of it: the sequences
+        it returns are appended to that model's, under ids of their own, and
+        the tier filters the pooled set. The scores are not merged -- see
+        clients/ligandmpnn.py for why a confidence and a loss must not share a
+        column.
+
+        A failure here is reported and returns nothing rather than ending the
+        run: the tier still has the ProteinMPNN designs it would have had if
+        this source had been left off.
+        """
+        if self.ligandmpnn is None:
+            raise RuntimeError(
+                "LigandMPNN is switched on for this run but no LigandMPNN provider "
+                "is configured (set one with pipeline.model_provider_update)"
+            )
+        out_json = tier_dir / "ligandmpnn.json"
+        num_seq = int(request.ligandmpnn_num_seq_per_tier or 0) or int(
+            request.num_seq_per_tier
+        )
+        expected_request = {
+            "pdb_path_chains": sorted(design_chains) if design_chains else None,
+            "model_type": str(request.ligandmpnn_model_type),
+            "checkpoint": str(request.ligandmpnn_checkpoint or ""),
+            "num_seq_per_target": num_seq,
+            "batch_size": int(request.batch_size),
+            "sampling_temp": float(request.ligandmpnn_sampling_temp),
+            "seed": int(request.seed),
+            "use_atom_context": bool(request.ligandmpnn_use_atom_context),
+            "use_side_chain_context": bool(request.ligandmpnn_use_side_chain_context),
+            "ligand_cutoff": float(request.ligandmpnn_ligand_cutoff),
+        }
+        expected_fixed_positions = {
+            k: sorted(set(int(x) for x in v))
+            for k, v in fixed_positions_by_chain.items()
+        }
+        expected_request_hash = _stable_payload_hash(
+            {
+                "request": expected_request,
+                "input_hash": _stable_payload_hash(
+                    {
+                        "pdb_sha256": _sha256_text(pdb_text),
+                        "design_chains": sorted(design_chains) if design_chains else None,
+                        "fixed_positions": expected_fixed_positions,
+                        "dry_run": bool(request.dry_run),
+                    }
+                ),
+            }
+        )
+
+        if out_json.exists() and not request.force:
+            try:
+                payload = json.loads(out_json.read_text(encoding="utf-8"))
+            except Exception:
+                payload = {}
+            if str(payload.get("request_hash") or "") == expected_request_hash:
+                cached = payload.get("samples")
+                if isinstance(cached, list) and cached:
+                    return [
+                        SequenceRecord(
+                            id=str(s.get("id") or f"lm{i}"),
+                            header=str(s.get("header") or s.get("id") or f"lm{i}"),
+                            sequence=str(s["sequence"]),
+                            meta=dict(s.get("meta") or {}),
+                        )
+                        for i, s in enumerate(cached, start=1)
+                        if isinstance(s, dict) and s.get("sequence")
+                    ]
+
+        if request.dry_run:
+            write_json(
+                out_json,
+                {
+                    "request": expected_request,
+                    "request_hash": expected_request_hash,
+                    "dry_run": True,
+                    "samples": [],
+                },
+            )
+            return []
+
+        _native, samples, raw = self.ligandmpnn.design(
+            pdb_text=pdb_text,
+            pdb_name="input",
+            pdb_path_chains=design_chains,
+            fixed_positions=fixed_positions_by_chain or None,
+            model_type=str(request.ligandmpnn_model_type),
+            checkpoint=str(request.ligandmpnn_checkpoint or ""),
+            num_seq_per_target=num_seq,
+            batch_size=int(request.batch_size),
+            sampling_temp=float(request.ligandmpnn_sampling_temp),
+            seed=int(request.seed),
+            use_atom_context=bool(request.ligandmpnn_use_atom_context),
+            use_side_chain_context=bool(request.ligandmpnn_use_side_chain_context),
+            ligand_cutoff=float(request.ligandmpnn_ligand_cutoff),
+            on_job_id=on_job_id,
+        )
+        write_json(
+            out_json,
+            {
+                "request": expected_request,
+                "request_hash": expected_request_hash,
+                "fixed_positions": expected_fixed_positions,
+                "samples": [
+                    {
+                        "id": s.id,
+                        "header": s.header,
+                        "sequence": s.sequence,
+                        "meta": s.meta,
+                    }
+                    for s in samples
+                ],
+                "raw": raw,
+            },
+        )
+        return samples
 
     def _run_proteinmpnn(
         self,

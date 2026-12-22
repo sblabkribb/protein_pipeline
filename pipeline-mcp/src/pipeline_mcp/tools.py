@@ -771,7 +771,7 @@ def _run_with_auto_retry(
 
 
 def _run_af2_predict(
-    runner: PipelineRunner, arguments: dict[str, Any]
+    runner: PipelineRunner, arguments: dict[str, Any], *, standalone_gabia: bool = False
 ) -> dict[str, Any]:
     run_id = arguments.get("run_id")
     target_fasta = _as_text(arguments.get("target_fasta"))
@@ -833,6 +833,31 @@ def _run_af2_predict(
             target_pdb=target_pdb,
             model_preset=requested_preset,
         )
+
+        gabia_route = False
+        gabia_url = os.environ.get("GABIA_STANDALONE_FOLD_URL", "").rstrip("/")
+        if (
+            standalone_gabia and gabia_url and not dry_run
+            and not _as_bool(arguments.get("evolution_mode"), False)
+            and target_fasta and not target_pdb and not extra_flags
+            and resolved_preset == "monomer" and len(seq_records) == 1
+            and len(seq_records[0].sequence) <= 1024
+            and re.fullmatch(r"[ACDEFGHIKLMNPQRSTVWYX]+", seq_records[0].sequence)
+        ):
+            from .clients.local_http import LocalHTTPAlphaFold2Client
+
+            routes = {
+            "af2": (db_preset == "reduced_dbs", LocalHTTPAlphaFold2Client),
+            }
+            route = routes.get(requested_provider)
+            if route and route[0]:
+                af2_client = route[1](base_url=f"{gabia_url}/{requested_provider}", timeout_s=3600)
+                effective_provider = requested_provider
+                provider_label = f"{_af2_provider_label(effective_provider)} (Gabia)"
+                gabia_route = True
+                request_payload["af2_provider_effective"] = effective_provider
+                request_payload["execution_backend"] = "gabia"
+                write_json(paths.request_json, _safe_json(request_payload))
 
         if dry_run:
 
@@ -990,6 +1015,8 @@ def _run_af2_predict(
             "af2_batch_size": af2_batch_size,
             "auto_recover": auto_recover,
         }
+        if gabia_route:
+            summary["execution_backend"] = "gabia"
         write_json(paths.summary_json, _safe_json(summary))
         done_detail = (
             f"completed={len(summary_results)}/{len(seq_records)} failed={len(chunk_failures)}"
@@ -1011,6 +1038,59 @@ def _run_af2_predict(
         }
         write_json(paths.summary_json, _safe_json(error_summary))
         raise
+
+
+def _run_placer(runner: PipelineRunner, arguments: dict[str, Any]) -> dict[str, Any]:
+    """Place a small molecule in a protein and score how well the site holds it.
+
+    The number to read is `prmsd`, the predicted RMS deviation of the ligand's
+    atoms in angstrom; the model's own documentation calls below 2.0
+    trustworthy, which is the default cutoff here.
+
+    The molecule must sit in a CHAIN OF ITS OWN in the file. PLACER parses the
+    ligands into chains of their own and then refuses a file whose ligand chain
+    name is already a protein chain, so a HETATM written inside the protein's
+    chain cannot be used; the model's own wording comes back unchanged when
+    that happens.
+    """
+    from .clients.placer import DEFAULT_PRMSD_CUTOFF, summarize
+
+    if runner.placer is None:
+        raise ValueError(
+            "PLACER is not configured. Set an http_api provider for the model key "
+            "'placer' with pipeline.model_provider_update."
+        )
+    structure = _as_text(resolve_structure_input(arguments.get("target_pdb"))) or _as_text(
+        resolve_structure_input(arguments.get("structure"))
+    )
+    if not structure.strip():
+        raise ValueError("target_pdb is required")
+    ligand = _as_text(arguments.get("ligand")).strip()
+    n_samples = int(arguments.get("n_samples") or 50)
+    rerank = str(arguments.get("rerank") or "prmsd").strip() or "prmsd"
+    include_models = _as_bool(arguments.get("include_models"), True)
+    prmsd_cutoff = float(arguments.get("prmsd_cutoff") or DEFAULT_PRMSD_CUTOFF)
+
+    output = runner.placer.place(
+        pdb_text=structure,
+        pdb_name=str(arguments.get("pdb_name") or "input"),
+        ligand=ligand,
+        n_samples=n_samples,
+        rerank=rerank,
+        include_models=include_models,
+    )
+    result: dict[str, Any] = {
+        "ok": True,
+        "model": "placer",
+        "ligand": ligand or None,
+        "n_samples": n_samples,
+        "rerank": rerank,
+        "summary": summarize(output, prmsd_cutoff=prmsd_cutoff),
+        "scores": output.get("scores"),
+    }
+    if include_models:
+        result["models_pdb"] = output.get("models_pdb")
+    return result
 
 
 def _run_diffdock(runner: PipelineRunner, arguments: dict[str, Any]) -> dict[str, Any]:
@@ -7683,6 +7763,21 @@ def pipeline_request_from_args(
     )
 
     bioemu_use = _as_bool(args.get("bioemu_use"), False)
+    # LigandMPNN runs beside ProteinMPNN, not instead of it.
+    ligandmpnn_use = _as_bool(args.get("ligandmpnn_use"), False)
+    ligandmpnn_num_seq_per_tier = int(args.get("ligandmpnn_num_seq_per_tier") or 0)
+    ligandmpnn_model_type = (
+        str(args.get("ligandmpnn_model_type") or "ligand_mpnn").strip() or "ligand_mpnn"
+    )
+    ligandmpnn_checkpoint = str(args.get("ligandmpnn_checkpoint") or "").strip()
+    ligandmpnn_sampling_temp = float(args.get("ligandmpnn_sampling_temp") or 0.1)
+    ligandmpnn_use_atom_context = _as_bool(
+        args.get("ligandmpnn_use_atom_context"), True
+    )
+    ligandmpnn_use_side_chain_context = _as_bool(
+        args.get("ligandmpnn_use_side_chain_context"), False
+    )
+    ligandmpnn_ligand_cutoff = float(args.get("ligandmpnn_ligand_cutoff") or 8.0)
     bioemu_sequence = _as_text(args.get("bioemu_sequence")).strip() or None
     bioemu_batch_size_100 = (
         _as_int(args.get("bioemu_batch_size_100"), 50)
@@ -7888,6 +7983,14 @@ def pipeline_request_from_args(
             else None
         ),
         backbone_filter_use_dssp=backbone_filter_use_dssp,
+        ligandmpnn_use=ligandmpnn_use,
+        ligandmpnn_num_seq_per_tier=max(0, int(ligandmpnn_num_seq_per_tier)),
+        ligandmpnn_model_type=ligandmpnn_model_type,
+        ligandmpnn_checkpoint=ligandmpnn_checkpoint,
+        ligandmpnn_sampling_temp=float(ligandmpnn_sampling_temp),
+        ligandmpnn_use_atom_context=ligandmpnn_use_atom_context,
+        ligandmpnn_use_side_chain_context=ligandmpnn_use_side_chain_context,
+        ligandmpnn_ligand_cutoff=float(ligandmpnn_ligand_cutoff),
         bioemu_use=bioemu_use,
         bioemu_sequence=bioemu_sequence,
         bioemu_num_samples=max(1, int(bioemu_num_samples)),
@@ -8020,6 +8123,46 @@ def _pipeline_run_schema() -> dict[str, Any]:
         "properties": {
             "target_fasta": {"type": "string"},
             "target_pdb": {"type": "string"},
+            "ligandmpnn_use": {
+                "type": "boolean",
+                "description": (
+                    "Design each backbone with LigandMPNN as well as ProteinMPNN. "
+                    "LigandMPNN sees the ligands, metals and nucleic acids in the same "
+                    "PDB file, which ProteinMPNN does not. The two sets of designs are "
+                    "pooled and filtered together; their score columns stay separate, "
+                    "because LigandMPNN reports a confidence (higher is better) where "
+                    "ProteinMPNN reports a loss (lower is better)."
+                ),
+            },
+            "ligandmpnn_num_seq_per_tier": {
+                "type": "integer",
+                "description": "Designs per tier from LigandMPNN. 0 means the same as num_seq_per_tier.",
+            },
+            "ligandmpnn_model_type": {
+                "type": "string",
+                "enum": [
+                    "ligand_mpnn",
+                    "protein_mpnn",
+                    "soluble_mpnn",
+                    "global_label_membrane_mpnn",
+                    "per_residue_label_membrane_mpnn",
+                ],
+                "description": "Which network of the LigandMPNN release to run. Default ligand_mpnn.",
+            },
+            "ligandmpnn_checkpoint": {
+                "type": "string",
+                "description": "Checkpoint file name inside the model's model_params folder. Empty uses the release default for the model type.",
+            },
+            "ligandmpnn_sampling_temp": {"type": "number"},
+            "ligandmpnn_use_atom_context": {
+                "type": "boolean",
+                "description": "false designs without looking at the ligand, which is what ProteinMPNN does. Default true.",
+            },
+            "ligandmpnn_use_side_chain_context": {"type": "boolean"},
+            "ligandmpnn_ligand_cutoff": {
+                "type": "number",
+                "description": "Angstrom: how far a ligand atom may be and still count towards ligand_confidence. Default 8.0.",
+            },
             "rfd3_use": {"type": "boolean"},
             "rfd3_inputs": {"type": "object"},
             "rfd3_inputs_text": {"type": "string"},
@@ -8575,6 +8718,50 @@ def tool_definitions() -> list[dict[str, Any]]:
                     },
                 },
                 "anyOf": [{"required": ["target_fasta"]}, {"required": ["target_pdb"]}],
+            },
+        },
+        {
+            "name": "pipeline.placer",
+            "description": (
+                "Place a ligand, substrate or reaction intermediate in a protein with "
+                "PLACER and score how well the site holds it. Read prmsd (predicted "
+                "ligand RMSD in angstrom); below 2.0 is trustworthy. The molecule must "
+                "be in a chain of its own in the PDB file."
+            ),
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "target_pdb": {
+                        "type": "string",
+                        "description": "Raw PDB text, with the ligand in a chain of its own.",
+                    },
+                    "ligand": {
+                        "type": "string",
+                        "description": (
+                            "Residue name of the molecule to place, e.g. LDP, or one with "
+                            "an index such as D-LDP-501. Empty picks a ligand at random "
+                            "each iteration, which makes the numbers meaningless."
+                        ),
+                    },
+                    "n_samples": {
+                        "type": "integer",
+                        "description": "Models to sample. The model's documentation suggests 50 to 100. Default 50.",
+                    },
+                    "rerank": {
+                        "type": "string",
+                        "enum": ["prmsd", "plddt", "plddt_pde"],
+                        "description": "Which score ranks the models. Default prmsd.",
+                    },
+                    "prmsd_cutoff": {
+                        "type": "number",
+                        "description": "prmsd below which a model counts as trustworthy. Default 2.0.",
+                    },
+                    "include_models": {
+                        "type": "boolean",
+                        "description": "Return the sampled models as PDB text. Default true.",
+                    },
+                },
+                "required": ["target_pdb"],
             },
         },
         {
@@ -9900,10 +10087,13 @@ class ToolDispatcher:
             return _classify_residues(target_pdb, **kwargs)
 
         if name == "pipeline.af2_predict":
-            return _run_af2_predict(self.runner, arguments)
+            return _run_af2_predict(self.runner, arguments, standalone_gabia=True)
 
         if name == "pipeline.diffdock":
             return _run_diffdock(self.runner, arguments)
+
+        if name == "pipeline.placer":
+            return _run_placer(self.runner, arguments)
 
         if name == "pipeline.run_af2":
             legacy_args = dict(arguments)
