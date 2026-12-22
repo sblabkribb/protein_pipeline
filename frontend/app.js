@@ -3395,6 +3395,10 @@ const I18N = {
     "question.bioemuFilterSamples.help": "Keep BioEmu sample filtering enabled by default.",
     "question.bioemuSteeringConfig.label": "BioEmu steering config",
     "question.bioemuSteeringConfig.help": "Optional BioEmu guiding potential config text.",
+    "question.ligandmpnnUse.label": "LigandMPNN designs too",
+    "question.ligandmpnnUse.help": "Run LigandMPNN alongside ProteinMPNN on the same backbone. Both sets of sequences are pooled and filtered together, so this adds designs rather than replacing them. Its scores keep their own names (overall_confidence is higher-is-better, unlike ProteinMPNN score).",
+    "question.bioemuV2.label": "Use BioEmu2",
+    "question.bioemuV2.help": "Call BioEmu2 instead of BioEmu v1 for the ensemble. Off means v1, which is what every run has used so far.",
     "question.rfd3Contig.label": "RFD3 Contig",
     "question.rfd3Contig.help": "Provide rfd3_contig (format: A1-221, no colon). When target_input is a PDB, contig suggestions come from that structure by default.",
     "question.soluprotCutoff.label": "SoluProt Cutoff",
@@ -3440,6 +3444,10 @@ const I18N = {
     "choice.ligandMaskOriginal.on": "Preserve original mask",
     "choice.ligandMaskOriginal.off": "Use backbone-only mask",
     "choice.bioemuUse.on": "Enable BioEmu",
+    "choice.bioemuV2.on": "BioEmu2",
+    "choice.bioemuV2.off": "BioEmu v1",
+    "choice.ligandmpnnUse.on": "ProteinMPNN + LigandMPNN",
+    "choice.ligandmpnnUse.off": "ProteinMPNN only",
     "choice.bioemuUse.off": "Disable BioEmu",
     "choice.relax.on": "Enable Relax",
     "choice.relax.off": "Disable Relax",
@@ -5130,6 +5138,10 @@ const I18N = {
     "question.bioemuFilterSamples.help": "기본 BioEmu sample filtering을 유지합니다.",
     "question.bioemuSteeringConfig.label": "BioEmu steering config",
     "question.bioemuSteeringConfig.help": "선택적 BioEmu guiding potential config text입니다.",
+    "question.ligandmpnnUse.label": "LigandMPNN도 설계",
+    "question.ligandmpnnUse.help": "같은 백본에 ProteinMPNN과 나란히 LigandMPNN을 돌립니다. 두 결과를 모아 함께 거르므로 설계를 대체하지 않고 더합니다. 점수는 모델 고유 이름을 유지합니다(overall_confidence는 높을수록 좋아 ProteinMPNN score와 방향이 반대입니다).",
+    "question.bioemuV2.label": "BioEmu2 사용",
+    "question.bioemuV2.help": "앙상블을 BioEmu v1 대신 BioEmu2로 만듭니다. 끄면 v1이며, 지금까지의 모든 실행이 v1입니다.",
     "question.rfd3Contig.label": "RFD3 컨티그",
     "question.rfd3Contig.help": "rfd3_contig 형식 (예: A1-221, 콜론 없이)입니다. target_input이 PDB이면 기본적으로 그 구조에서 컨티그 후보를 제안합니다.",
     "question.soluprotCutoff.label": "SoluProt 컷오프",
@@ -5175,6 +5187,10 @@ const I18N = {
     "choice.ligandMaskOriginal.on": "원본 마스크 보존",
     "choice.ligandMaskOriginal.off": "현재 백본 기준만 사용",
     "choice.bioemuUse.on": "BioEmu 사용",
+    "choice.bioemuV2.on": "BioEmu2",
+    "choice.bioemuV2.off": "BioEmu v1",
+    "choice.ligandmpnnUse.on": "ProteinMPNN + LigandMPNN 둘 다",
+    "choice.ligandmpnnUse.off": "ProteinMPNN만",
     "choice.bioemuUse.off": "BioEmu 사용 안 함",
     "choice.relax.on": "Relax 사용",
     "choice.relax.off": "Relax 사용 안 함",
@@ -6047,6 +6063,8 @@ const SETUP_CRITERIA_QUESTION_IDS = new Set([
   "ligand_mask_use_original_target",
 ]);
 const SETUP_EXPERT_QUESTION_IDS = new Set([
+  "ligandmpnn_use",
+  "bioemu_v2",
   "bioemu_target_rmsd_cutoff",
   "bioemu_steering_config_text",
   "rfd3_target_rmsd_cutoff",
@@ -9723,6 +9741,16 @@ const QUESTION_PRESETS = {
     questionKey: "question.bioemuSteeringConfig.help",
     multiline: true,
   },
+  ligandmpnn_use: {
+    labelKey: "question.ligandmpnnUse.label",
+    questionKey: "question.ligandmpnnUse.help",
+    default: false,
+  },
+  bioemu_v2: {
+    labelKey: "question.bioemuV2.label",
+    questionKey: "question.bioemuV2.help",
+    default: false,
+  },
   soluprot_cutoff: {
     labelKey: "question.soluprotCutoff.label",
     questionKey: "question.soluprotCutoff.help",
@@ -9811,6 +9839,8 @@ function normalizeCompareRmsdScope(value) {
 }
 
 const ANSWER_BOOL_KEYS = new Set([
+  "ligandmpnn_use",
+  "bioemu_v2",
   "dry_run",
   "force",
   "agent_panel_enabled",
@@ -14069,6 +14099,13 @@ function buildManualPlan(mode) {
         default: true,
       },
       {
+        id: "bioemu_v2",
+        labelKey: "question.bioemuV2.label",
+        questionKey: "question.bioemuV2.help",
+        required: false,
+        default: false,
+      },
+      {
         id: "backbone_filter_use_dssp",
         required: false,
         default: true,
@@ -14226,6 +14263,13 @@ function buildManualPlan(mode) {
         questionKey: "question.numSeqPerTier.help",
         required: false,
         default: mode === "surrogate" ? 3333 : 2,
+      },
+      {
+        id: "ligandmpnn_use",
+        labelKey: "question.ligandmpnnUse.label",
+        questionKey: "question.ligandmpnnUse.help",
+        required: false,
+        default: false,
       },
 
       {
@@ -14422,6 +14466,13 @@ function buildManualPlan(mode) {
         default: true,
       },
       {
+        id: "bioemu_v2",
+        labelKey: "question.bioemuV2.label",
+        questionKey: "question.bioemuV2.help",
+        required: false,
+        default: false,
+      },
+      {
         id: "backbone_filter_use_dssp",
         required: false,
         default: true,
@@ -14489,6 +14540,13 @@ function buildManualPlan(mode) {
         required: false,
       },
       {
+        id: "ligandmpnn_use",
+        labelKey: "question.ligandmpnnUse.label",
+        questionKey: "question.ligandmpnnUse.help",
+        required: false,
+        default: false,
+      },
+      {
         id: "pdb_strip_nonpositive_resseq",
         labelKey: "question.stripNonpositive.label",
         questionKey: "question.stripNonpositive.help",
@@ -14501,6 +14559,13 @@ function buildManualPlan(mode) {
         questionKey: "question.bioemuUse.help",
         required: false,
         default: true,
+      },
+      {
+        id: "bioemu_v2",
+        labelKey: "question.bioemuV2.label",
+        questionKey: "question.bioemuV2.help",
+        required: false,
+        default: false,
       },
       {
         id: "backbone_filter_use_dssp",
@@ -14564,6 +14629,13 @@ function buildManualPlan(mode) {
         questionKey: "question.bioemuUse.help",
         required: false,
         default: true,
+      },
+      {
+        id: "bioemu_v2",
+        labelKey: "question.bioemuV2.label",
+        questionKey: "question.bioemuV2.help",
+        required: false,
+        default: false,
       },
       {
         id: "bioemu_num_samples",
@@ -16263,6 +16335,7 @@ function questionVisibleForCurrentState(question, normalizedQuestions = []) {
   }
   if (
     id === "bioemu_filter_samples" ||
+    id === "bioemu_v2" ||
     id === "bioemu_steering_config_text" ||
     id === "bioemu_num_samples" ||
     id === "bioemu_max_return_structures" ||
@@ -19110,6 +19183,24 @@ function renderQuestions(questions) {
       rerender: false,
     });
 
+    // Right beside the BioEmu switch, so turning BioEmu on and choosing
+    // which BioEmu are one decision rather than two screens apart.
+    renderBooleanField({
+      id: "bioemu_v2",
+      fallback: false,
+      onLabelKey: "choice.bioemuV2.on",
+      offLabelKey: "choice.bioemuV2.off",
+      rerender: false,
+    });
+
+    renderBooleanField({
+      id: "ligandmpnn_use",
+      fallback: false,
+      onLabelKey: "choice.ligandmpnnUse.on",
+      offLabelKey: "choice.ligandmpnnUse.off",
+      rerender: false,
+    });
+
     renderBooleanField({
       id: "relax_enabled",
       fallback: true,
@@ -20839,6 +20930,7 @@ function filterAnswersForMode(mode, answers) {
       "bioemu_max_return_structures",
       "bioemu_filter_samples",
       "bioemu_target_rmsd_cutoff",
+      "bioemu_v2",
       "bioemu_steering_config_text",
       "af2_max_candidates_per_tier",
       "surrogate_triage_enabled",
@@ -20855,6 +20947,7 @@ function filterAnswersForMode(mode, answers) {
       "relax_score_per_residue_cutoff",
       "af2_provider",
       "novelty_enabled",
+      "ligandmpnn_use",
       "num_seq_per_tier",
       "selected_tiers",
       "start_from",
@@ -20896,6 +20989,7 @@ function filterAnswersForMode(mode, answers) {
       "bioemu_max_return_structures",
       "bioemu_filter_samples",
       "bioemu_target_rmsd_cutoff",
+      "bioemu_v2",
       "bioemu_steering_config_text",
       "af2_max_candidates_per_tier",
       "surrogate_triage_enabled",
@@ -20906,6 +21000,7 @@ function filterAnswersForMode(mode, answers) {
       "af2_rmsd_cutoff",
       "relax_enabled",
       "af2_provider",
+      "ligandmpnn_use",
       "num_seq_per_tier",
       "selected_tiers",
       "bioemu_use",
@@ -20930,6 +21025,7 @@ function filterAnswersForMode(mode, answers) {
       "bioemu_max_return_structures",
       "bioemu_filter_samples",
       "bioemu_target_rmsd_cutoff",
+      "bioemu_v2",
       "bioemu_steering_config_text",
     ],
     rfd3: [
@@ -20960,6 +21056,7 @@ function filterAnswersForMode(mode, answers) {
       "bioemu_max_return_structures",
       "bioemu_filter_samples",
       "bioemu_target_rmsd_cutoff",
+      "bioemu_v2",
       "bioemu_steering_config_text",
     ],
     soluprot: [
@@ -20972,6 +21069,7 @@ function filterAnswersForMode(mode, answers) {
       "bioemu_max_return_structures",
       "bioemu_filter_samples",
       "bioemu_target_rmsd_cutoff",
+      "bioemu_v2",
       "bioemu_steering_config_text",
     ],
     af2: ["target_fasta", "target_pdb", "af2_provider"],
