@@ -1910,6 +1910,11 @@ export function buildFastLaunchPreset(draft = {}) {
       wt_compare: source.wt_compare !== false,
       mask_consensus_apply: source.mask_consensus_apply === true,
       bioemu_use: bioemuEnabled,
+      // The form offers a checkbox; the backend takes a model name.  A run
+      // that does not ask for v2 sends nothing, so the backend default
+      // (bioemu-v1.1) keeps applying and existing runs are untouched.
+      ...(source.bioemu_v2 === true ? { bioemu_model_name: "bioemu2" } : {}),
+      ligandmpnn_use: source.ligandmpnn_use === true,
       bioemu_filter_samples: source.bioemu_filter_samples !== false,
       bioemu_num_samples: positiveIntegerOrDefault(source.bioemu_num_samples, perSourceBackboneCount * 2),
       bioemu_max_return_structures: positiveIntegerOrDefault(
@@ -1984,6 +1989,8 @@ const WORKFLOW_STUDIO_STAGE_FIELDS = Object.freeze({
   ]),
   bioemu: Object.freeze([
     "bioemu_use",
+    "bioemu_v2",
+    "bioemu_model_name",
     "bioemu_num_samples",
     "bioemu_max_return_structures",
     "bioemu_filter_samples",
@@ -1992,6 +1999,7 @@ const WORKFLOW_STUDIO_STAGE_FIELDS = Object.freeze({
   ]),
   design: Object.freeze([
     "design_chains",
+    "ligandmpnn_use",
     "fixed_positions_extra",
     "num_seq_per_tier",
     "mask_consensus_apply",

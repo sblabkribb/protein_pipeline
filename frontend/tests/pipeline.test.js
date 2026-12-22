@@ -1069,6 +1069,7 @@ test("withFixedPositionsExtra clears fixed_positions_extra when selection is emp
 test("workflowStudioStageFields exposes key fields per stage", () => {
   assert.deepEqual(workflowStudioStageFields("design"), [
     "design_chains",
+    "ligandmpnn_use",
     "fixed_positions_extra",
     "num_seq_per_tier",
     "mask_consensus_apply",
@@ -4178,4 +4179,38 @@ test("buildResiduePickerHoverText summarizes residue annotations", () => {
   assert.match(text, /selected/i);
   assert.match(text, /core/i);
   assert.match(text, /interface/i);
+});
+
+test("LigandMPNN and BioEmu2 reach the payload the way the backend expects", () => {
+  // The default run must look exactly as it did before either existed: no
+  // LigandMPNN, and no bioemu_model_name at all, so the backend's own default
+  // (bioemu-v1.1) keeps deciding which BioEmu runs.
+  const plain = buildFastLaunchPreset({ target_input: ">t\nMKV" });
+  assert.equal(plain.answers.ligandmpnn_use, false);
+  assert.ok(
+    !Object.prototype.hasOwnProperty.call(plain.answers, "bioemu_model_name"),
+    "an untouched form must not pin a BioEmu version"
+  );
+
+  const both = buildFastLaunchPreset({
+    target_input: ">t\nMKV",
+    ligandmpnn_use: true,
+    bioemu_v2: true,
+  });
+  assert.equal(both.answers.ligandmpnn_use, true);
+  // The form's checkbox is not a backend field; it has to arrive as the model
+  // name, or the run silently uses v1 while the user believes otherwise.
+  assert.equal(both.answers.bioemu_model_name, "bioemu2");
+  assert.ok(
+    !Object.prototype.hasOwnProperty.call(both.answers, "bioemu_v2"),
+    "the UI-only checkbox must not be sent to the backend"
+  );
+});
+
+test("neither option disturbs BioEmu's own switch", () => {
+  // bioemu_v2 says which BioEmu to call, never whether to call one.
+  const off = buildFastLaunchPreset({ target_input: ">t\nMKV", bioemu_use: false, bioemu_v2: true });
+  assert.equal(off.answers.bioemu_use, false);
+  const on = buildFastLaunchPreset({ target_input: ">t\nMKV", bioemu_v2: true });
+  assert.equal(on.answers.bioemu_use, true);
 });
