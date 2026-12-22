@@ -2547,6 +2547,18 @@ def _diffdock_requested(request: PipelineRequest) -> bool:
     )
 
 
+def _wants_bioemu2(model_name: str | None) -> bool:
+    """Whether this run asked for BioEmu2 rather than BioEmu v1.
+
+    Carried on the existing bioemu_model_name knob instead of a new switch:
+    that field is already in the run schema, already parsed, and already
+    reaches here, so the site can select v2 today.  Anything that does not name
+    v2 stays on v1, which is what every existing run does.
+    """
+    name = str(model_name or "").strip().lower().replace("_", "").replace("-", "")
+    return name.startswith("bioemu2")
+
+
 def _bioemu_active(request: PipelineRequest) -> bool:
     return bool(request.bioemu_use)
 
@@ -3991,6 +4003,7 @@ class PipelineRunner:
     af2: Any | None = None
     rfd3: Any | None = None
     bioemu: Any | None = None
+    bioemu2: Any | None = None
     diffdock: Any | None = None
     rosetta_relax: Any | None = None
     thermomp: LocalHTTPThermoMPNNClient | None = None
@@ -6150,9 +6163,15 @@ class PipelineRunner:
                         detail=f"dry_run structures={len(bioemu_backbones)}",
                     )
                 else:
-                    if self.bioemu is None:
+                    bioemu_client = (
+                        self.bioemu2 if _wants_bioemu2(bioemu_model_name) else self.bioemu
+                    )
+                    if bioemu_client is None:
+                        wanted = "BioEmu2" if _wants_bioemu2(bioemu_model_name) else "BioEmu"
                         raise RuntimeError(
-                            "BioEmu endpoint is not configured (set BIOEMU_ENDPOINT_ID)"
+                            f"{wanted} endpoint is not configured "
+                            f"(bioemu_model_name={bioemu_model_name!r}). "
+                            "Register it with pipeline.model_provider_update."
                         )
 
                     runpod_job_path = bioemu_dir / "runpod_job.json"
@@ -6693,7 +6712,7 @@ class PipelineRunner:
                                 )
 
                             try:
-                                bioemu_out = self.bioemu.sample(
+                                bioemu_out = bioemu_client.sample(
                                     sequence=bioemu_sequence,
                                     num_samples=attempt_num_samples,
                                     batch_size_100=bioemu_batch_size_100,
@@ -6712,7 +6731,7 @@ class PipelineRunner:
                             except TypeError as exc:
                                 if "resume_job_id" not in str(exc):
                                     raise
-                                bioemu_out = self.bioemu.sample(
+                                bioemu_out = bioemu_client.sample(
                                     sequence=bioemu_sequence,
                                     num_samples=attempt_num_samples,
                                     batch_size_100=bioemu_batch_size_100,
