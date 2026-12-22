@@ -158,6 +158,10 @@ Use these argument shapes when calling `pipeline.run`:
   - `num_seq_per_tier=16`
   - Optional (PyMOL-style 6Å masking): `ligand_mask_distance=6.0`; use `ligand_resnames=[...]` (HETATM) and/or `ligand_atom_chains=[...]` (ATOM substrate chains)
   - Optionally: `design_chains`, `seed`, `sampling_temp`, `batch_size`
+  - **LigandMPNN alongside ProteinMPNN**: `ligandmpnn_use=true` designs each backbone with LigandMPNN as well. LigandMPNN sees the ligands, metals and nucleic acids in the same PDB file, which ProteinMPNN does not, so it **adds** designs rather than replacing them — the two sets are pooled and filtered together. Its ids carry an `lm` prefix (`lm1`, `lm2`) and its samples are tagged with their source.
+    - Optional: `ligandmpnn_num_seq_per_tier` (0 means the same as `num_seq_per_tier`), `ligandmpnn_model_type` (`ligand_mpnn` default; also `protein_mpnn`, `soluble_mpnn`, `global_label_membrane_mpnn`, `per_residue_label_membrane_mpnn`), `ligandmpnn_ligand_cutoff` (angstrom, default 8.0), `ligandmpnn_use_atom_context` (default true; false designs without looking at the ligand, which is what ProteinMPNN does), `ligandmpnn_use_side_chain_context`, `ligandmpnn_sampling_temp`, `ligandmpnn_checkpoint`.
+    - **Do not merge its scores with ProteinMPNN's.** LigandMPNN reports `overall_confidence`, `ligand_confidence` and `seq_rec`, where **higher is better**; ProteinMPNN's `score` is **lower is better**. Under one column name they read backwards.
+    - Its scores only mean something when the backbone actually holds a ligand. On a PDB with no ligand residues `ligand_confidence` comes back ~1.0 and tells you nothing.
   - If ligand coordinates are missing and you have a ligand description, set:
     - `diffdock_ligand_smiles` **or** `diffdock_ligand_sdf`
     - DiffDock will run automatically before ligand masking and uses the rank1 pose **only for ligand mask** (ProteinMPNN/AF2 inputs remain the original PDB).
@@ -209,26 +213,30 @@ Always confirm the final selection (ligand resnames, masked chains, surface/fixe
 
 ## Single-model / standalone execution
 
-Run one model on its own (no full pipeline) when you only need a single computation. **Every standalone ("Single Stage") mode in the web app maps to an MCP call** — two have dedicated tools, the rest run through `pipeline.run` with `stop_after` set to a single stage:
+Run one model on its own (no full pipeline) when you only need a single computation. **Every standalone ("Single Stage") mode in the web app maps to an MCP call** — three have dedicated tools, the rest run through `pipeline.run` with `stop_after` set to a single stage:
 
 | Standalone model | MCP call |
 | --- | --- |
 | RFD3 (backbone) | `pipeline.run` with `stop_after="rfd3"`, `rfd3_use=true`, and RFD3 inputs (`rfd3_input_pdb` + `rfd3_contig`, or `rfd3_inputs`/`rfd3_inputs_text`) |
-| BioEmu (backbone) | `pipeline.run` with `stop_after="bioemu"`, `bioemu_use=true`, and a `target_pdb`/`target_fasta` |
+| BioEmu (backbone) | `pipeline.run` with `stop_after="bioemu"`, `bioemu_use=true`, and a `target_pdb`/`target_fasta`. Add `bioemu_model_name="bioemu2"` for BioEmu2, which is a separate model rather than a newer release of the first |
 | MSA (MMseqs2) | `pipeline.run` with `stop_after="msa"` and `target_fasta` or `target_pdb` |
-| ProteinMPNN | `pipeline.run` with `stop_after="design"` and `target_pdb` |
+| ProteinMPNN | `pipeline.run` with `stop_after="design"` and `target_pdb`. `ligandmpnn_use=true` also designs each backbone with LigandMPNN and pools the two sets |
 | SoluProt | `pipeline.run` with `stop_after="soluprot"` and `target_pdb` (or `target_fasta` + AF2 configured) |
 | ColabFold / AlphaFold2 | `pipeline.run_af2` or `pipeline.af2_predict` (standalone), **or** `pipeline.run` with `stop_after="af2"` |
 | DiffDock | `pipeline.diffdock` or `pipeline.run_diffdock` (standalone) |
+| PLACER (ligand placement) | `pipeline.placer` (standalone). Scores how well a site holds a ligand that is **already in the structure** — it is not a `stop_after` stage |
 
 ### Dedicated standalone tools
 
-There are **two AF2 tools and two DiffDock tools** with different input field names — do not mix them up. Call `tools/list` if unsure, then match the schema exactly:
+There are **two AF2 tools, two DiffDock tools and PLACER**, with different input field names — do not mix them up. Call `tools/list` if unsure, then match the schema exactly:
 
 - **`pipeline.run_af2`** — AF2/ColabFold from a plain sequence. Input: `fasta` **or** `sequence` (note: `fasta`, *not* `target_fasta`). Optional: `af2_provider` (`colabfold`/`af2`), `af2_chain_ids` (array), `af2_model_preset` (e.g. `multimer` for multi-chain), `sequence_id`, `run_id`, `force`, `dry_run`. Best when you already have a sequence/FASTA.
 - **`pipeline.af2_predict`** — AF2/ColabFold from pipeline-style inputs. Input: `target_fasta` **or** `target_pdb`. Optional: `af2_provider`, `af2_model_preset`, `af2_db_preset`, `af2_extra_flags`, `run_id`, `dry_run`. Best when your input is a `target_pdb`/`target_fasta` you'd also feed the pipeline.
 - **`pipeline.run_diffdock`** — docking, lighter args. Input: `protein_pdb` + `ligand_smiles`. Optional: `run_id`, `force`, `dry_run`.
 - **`pipeline.diffdock`** — docking, pipeline-style args. Input: `protein_pdb`/`target_pdb` + `diffdock_ligand_smiles`/`diffdock_ligand_sdf` (also accepts `ligand_smiles`/`ligand_sdf`). Optional: `complex_name`, `diffdock_extra_args`, `run_id`, `dry_run`.
+- **`pipeline.placer`** — places a ligand that is **already present** in the structure and scores how well the site holds it. Do not confuse it with DiffDock: DiffDock docks a ligand you describe by SMILES/SDF, PLACER re-places one that is in the PDB already. Input: `target_pdb` (raw PDB text, **with the ligand in a chain of its own** — PLACER rejects a file whose ligand shares the protein's chain). Optional: `ligand` (the residue name, e.g. `HEM`, `LDP`, or indexed `D-LDP-501`), `n_samples` (default 50; its own docs suggest 50–100), `rerank` (`prmsd`/`plddt`/`plddt_pde`, default `prmsd`), `prmsd_cutoff` (default 2.0), `include_models`.
+  - **Always name the `ligand`.** Left empty, PLACER picks one at random each iteration and the scores stop meaning anything — an answer that looks like a result.
+  - Read `prmsd` (predicted ligand RMSD, angstrom): below `prmsd_cutoff` the model counts as trustworthy. `summary.pass_count`/`pass_rate`/`trustworthy` report this; `summary.best` is the top model by `rerank`.
 
 ### Multi-chain / complex (multimer) AF2 input
 
