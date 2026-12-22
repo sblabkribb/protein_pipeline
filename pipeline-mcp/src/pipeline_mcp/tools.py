@@ -8237,7 +8237,14 @@ def _pipeline_run_schema() -> dict[str, Any]:
             "bioemu_sequence": {"type": "string"},
             "bioemu_num_samples": {"type": "integer"},
             "bioemu_batch_size_100": {"type": "integer"},
-            "bioemu_model_name": {"type": "string"},
+            "bioemu_model_name": {
+                "type": "string",
+                "description": (
+                    "Which BioEmu makes the ensemble. Leave it out for the default "
+                    "bioemu-v1.1; pass bioemu2 for BioEmu2, which is a separate model "
+                    "rather than a newer release of the first."
+                ),
+            },
             "bioemu_filter_samples": {"type": "boolean"},
             "bioemu_base_seed": {"type": "integer"},
             "bioemu_steering_config_text": {"type": "string"},
