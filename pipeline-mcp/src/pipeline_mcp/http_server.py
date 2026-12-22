@@ -15,6 +15,7 @@ from urllib.parse import unquote
 from urllib.parse import urlencode
 import zipfile
 
+from . import mcp_skills
 from .storage import new_run_id
 from .storage import resolve_run_path
 from .auth import AuthError
@@ -33,6 +34,19 @@ from .pat_store import load_pat_store
 from .pat_store import looks_like_pat
 from .tools import ToolDispatcher
 
+
+# The revision this server has always answered with, and still answers to a
+# client that asks for it or asks for nothing.
+MCP_DEFAULT_PROTOCOL_VERSION = "2025-06-18"
+# Skills need this revision or later; below it the extension is not offered.
+MCP_SKILLS_PROTOCOL_VERSION = "2026-07-28"
+MCP_SUPPORTED_PROTOCOL_VERSIONS = (
+    MCP_DEFAULT_PROTOCOL_VERSION,
+    MCP_SKILLS_PROTOCOL_VERSION,
+)
+# How long a client may reuse a skill listing. Five minutes keeps an edited
+# SKILL.md from lingering while sparing the digests a recount per request.
+MCP_SKILLS_TTL_MS = 300000
 
 _DISPATCHER: ToolDispatcher | None = None
 _AUTH = None
@@ -986,6 +1000,15 @@ class Handler(BaseHTTPRequestHandler):
             extra_headers=[("Cache-Control", "no-store")],
         )
 
+    def _skills_root(self) -> Path:
+        raw = os.environ.get("PIPELINE_SKILLS_DIR")
+        if raw:
+            return Path(raw).expanduser().resolve()
+        return (Path(__file__).resolve().parents[3] / "skills").resolve()
+
+    def _skill_entries(self) -> list[dict[str, Any]]:
+        return mcp_skills.list_skills(self._skills_root())
+
     def _handle_mcp_rpc(self, body: dict[str, Any], user: dict[str, Any] | None) -> dict[str, Any]:
         request_id = body.get("id")
         method = body.get("method")
@@ -997,12 +1020,28 @@ class Handler(BaseHTTPRequestHandler):
 
         try:
             if method == "initialize":
+                requested = str(params.get("protocolVersion") or "").strip()
+                negotiated = (
+                    requested
+                    if requested in MCP_SUPPORTED_PROTOCOL_VERSIONS
+                    else MCP_DEFAULT_PROTOCOL_VERSION
+                )
+                capabilities: dict[str, Any] = {"tools": {"listChanged": False}}
+                # Skills ride on the Resources primitive, so both are declared
+                # together or not at all. Only a client that asked for the
+                # newer revision is told about either: an older one would not
+                # know these methods and should not be invited to call them.
+                if negotiated >= MCP_SKILLS_PROTOCOL_VERSION:
+                    capabilities["resources"] = {}
+                    capabilities["extensions"] = {
+                        mcp_skills.SKILLS_EXTENSION: {}
+                    }
                 return self._mcp_success(
                     request_id,
                     {
-                        "protocolVersion": "2025-06-18",
+                        "protocolVersion": negotiated,
                         "serverInfo": {"name": "protein-pipeline", "version": "0.0.0"},
-                        "capabilities": {"tools": {"listChanged": False}},
+                        "capabilities": capabilities,
                     },
                 )
             if method == "ping":
@@ -1018,6 +1057,70 @@ class Handler(BaseHTTPRequestHandler):
                     return self._mcp_error(request_id, -32602, "tools/call requires params.arguments object")
                 result = self._call_tool_for_user(user, name, arguments)
                 return self._mcp_success(request_id, self._mcp_tool_result(result))
+            if method == "skills/list":
+                # Entries are complete, so a client never has to call
+                # skills/get just to learn what a skill holds.
+                return self._mcp_success(
+                    request_id,
+                    {
+                        "resultType": "complete",
+                        "skills": self._skill_entries(),
+                        "ttlMs": MCP_SKILLS_TTL_MS,
+                        "cacheScope": "public",
+                    },
+                )
+            if method == "skills/get":
+                uri = params.get("uri")
+                if not isinstance(uri, str) or not uri.strip():
+                    return self._mcp_error(request_id, -32602, "skills/get requires params.uri")
+                for skill in self._skill_entries():
+                    if skill["uri"] == uri:
+                        return self._mcp_success(
+                            request_id,
+                            {
+                                "resultType": "complete",
+                                "skill": skill,
+                                "ttlMs": MCP_SKILLS_TTL_MS,
+                                "cacheScope": "public",
+                            },
+                        )
+                return self._mcp_error(request_id, -32602, f"Unknown skill: {uri}")
+            if method == "resources/list":
+                resources = []
+                for skill in self._skill_entries():
+                    frontmatter = skill.get("frontmatter") or {}
+                    for item in skill.get("resources") or []:
+                        path = mcp_skills.resource_path_for(self._skills_root(), item["uri"])
+                        if path is None:
+                            continue
+                        resources.append(
+                            {
+                                "uri": item["uri"],
+                                "name": str(frontmatter.get("name") or path.name),
+                                "description": str(frontmatter.get("description") or ""),
+                                "mimeType": mcp_skills.mime_type_for(path),
+                            }
+                        )
+                return self._mcp_success(request_id, {"resources": resources})
+            if method == "resources/read":
+                uri = params.get("uri")
+                if not isinstance(uri, str) or not uri.strip():
+                    return self._mcp_error(request_id, -32602, "resources/read requires params.uri")
+                path = mcp_skills.resource_path_for(self._skills_root(), uri)
+                if path is None:
+                    return self._mcp_error(request_id, -32602, f"Unknown resource: {uri}")
+                return self._mcp_success(
+                    request_id,
+                    {
+                        "contents": [
+                            {
+                                "uri": uri,
+                                "mimeType": mcp_skills.mime_type_for(path),
+                                "text": path.read_text(encoding="utf-8"),
+                            }
+                        ]
+                    },
+                )
             return self._mcp_error(request_id, -32601, f"Method not found: {method}")
         except ValueError as exc:
             return self._mcp_error(request_id, -32602, str(exc))
