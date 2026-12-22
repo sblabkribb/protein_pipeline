@@ -771,7 +771,7 @@ def _run_with_auto_retry(
 
 
 def _run_af2_predict(
-    runner: PipelineRunner, arguments: dict[str, Any]
+    runner: PipelineRunner, arguments: dict[str, Any], *, standalone_gabia: bool = False
 ) -> dict[str, Any]:
     run_id = arguments.get("run_id")
     target_fasta = _as_text(arguments.get("target_fasta"))
@@ -833,6 +833,31 @@ def _run_af2_predict(
             target_pdb=target_pdb,
             model_preset=requested_preset,
         )
+
+        gabia_route = False
+        gabia_url = os.environ.get("GABIA_STANDALONE_FOLD_URL", "").rstrip("/")
+        if (
+            standalone_gabia and gabia_url and not dry_run
+            and not _as_bool(arguments.get("evolution_mode"), False)
+            and target_fasta and not target_pdb and not extra_flags
+            and resolved_preset == "monomer" and len(seq_records) == 1
+            and len(seq_records[0].sequence) <= 1024
+            and re.fullmatch(r"[ACDEFGHIKLMNPQRSTVWYX]+", seq_records[0].sequence)
+        ):
+            from .clients.local_http import LocalHTTPAlphaFold2Client
+
+            routes = {
+            "af2": (db_preset == "reduced_dbs", LocalHTTPAlphaFold2Client),
+            }
+            route = routes.get(requested_provider)
+            if route and route[0]:
+                af2_client = route[1](base_url=f"{gabia_url}/{requested_provider}", timeout_s=3600)
+                effective_provider = requested_provider
+                provider_label = f"{_af2_provider_label(effective_provider)} (Gabia)"
+                gabia_route = True
+                request_payload["af2_provider_effective"] = effective_provider
+                request_payload["execution_backend"] = "gabia"
+                write_json(paths.request_json, _safe_json(request_payload))
 
         if dry_run:
 
@@ -990,6 +1015,8 @@ def _run_af2_predict(
             "af2_batch_size": af2_batch_size,
             "auto_recover": auto_recover,
         }
+        if gabia_route:
+            summary["execution_backend"] = "gabia"
         write_json(paths.summary_json, _safe_json(summary))
         done_detail = (
             f"completed={len(summary_results)}/{len(seq_records)} failed={len(chunk_failures)}"
@@ -9900,7 +9927,7 @@ class ToolDispatcher:
             return _classify_residues(target_pdb, **kwargs)
 
         if name == "pipeline.af2_predict":
-            return _run_af2_predict(self.runner, arguments)
+            return _run_af2_predict(self.runner, arguments, standalone_gabia=True)
 
         if name == "pipeline.diffdock":
             return _run_diffdock(self.runner, arguments)
