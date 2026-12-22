@@ -3404,6 +3404,17 @@ const I18N = {
     "question.soluprotCutoff.label": "SoluProt Cutoff",
     "question.soluprotCutoff.help": "Minimum SoluProt score required to pass filtering (default: 0.5).",
     "question.diffdockLigand.label": "DiffDock Ligand",
+    "question.placerLigand.label": "Ligand to place",
+    "question.placerLigand.help": "Residue name of the molecule in the structure, e.g. LDP, or one with an index such as D-LDP-501. It must sit in a chain of its own. Left empty, PLACER picks a ligand at random each iteration and the scores mean nothing.",
+    "question.placerSamples.label": "Models to sample",
+    "question.placerSamples.help": "How many models PLACER samples. The model\u2019s own documentation suggests 50 to 100. Default 50.",
+    "question.placerCutoff.label": "prmsd cutoff (\u00c5)",
+    "question.placerCutoff.help": "Predicted ligand RMSD, in angstrom, below which a model counts as trustworthy. Default 2.0; lower is stricter.",
+    "question.placerRerank.label": "Rank models by",
+    "question.placerRerank.help": "Which score decides the best model. prmsd is the default and the one to read first.",
+    "choice.placerRerank.prmsd": "prmsd",
+    "choice.placerRerank.plddt": "plddt",
+    "choice.placerRerank.plddtPde": "plddt + pde",
     "question.diffdockLigand.help": "Provide diffdock_ligand_smiles or diffdock_ligand_sdf.",
     "question.targetFasta.label": "Target FASTA",
     "question.targetFasta.help": "Provide target FASTA or sequence for {af2ProviderPair}.",
@@ -3598,6 +3609,7 @@ const I18N = {
     "runmode.soluprot": "SoluProt",
     "runmode.af2": "{af2Provider}",
     "runmode.diffdock": "DiffDock",
+    "runmode.placer": "PLACER",
     "setup.modeGuide.title": "Mode Guide",
     "setup.modeGuide.pipeline": "Run the end-to-end pipeline through the final WT Diff stage.",
     "setup.modeGuide.surrogate":
@@ -3613,6 +3625,7 @@ const I18N = {
     "setup.modeGuide.soluprot": "Run only solubility scoring.",
     "setup.modeGuide.af2": "Run only structure prediction with {af2Provider}.",
     "setup.modeGuide.diffdock": "Run only protein-ligand docking.",
+    "setup.modeGuide.placer": "Place a ligand already present in the structure and score how well the site holds it.",
     "stop.full": "Full (WT Diff)",
     "stage.msa": "MSA",
     "stage.rfd3": "RFD3",
@@ -3630,6 +3643,7 @@ const I18N = {
     "run.label.soluprot": "Run SoluProt",
     "run.label.af2": "Run {af2Provider}",
     "run.label.diffdock": "Run DiffDock",
+    "run.label.placer": "Run PLACER",
     "mode.pipeline": "pipeline",
     "mode.surrogate": "surrogate triage",
     "mode.workflow": "workflow",
@@ -3640,6 +3654,7 @@ const I18N = {
     "mode.soluprot": "SoluProt",
     "mode.af2": "{af2Provider}",
     "mode.diffdock": "DiffDock",
+    "mode.placer": "PLACER",
     "run.launching": "Launching {mode} run {id}...",
     "run.started": "Run started: {id}",
     "run.failed": "Run failed: {error}",
@@ -3685,6 +3700,7 @@ const I18N = {
     "feedback.stage.novelty": "WT Diff",
     "feedback.stage.rfd3": "RFD3",
     "feedback.stage.diffdock": "DiffDock",
+    "feedback.stage.placer": "PLACER",
     "feedback.stage.other": "Other",
     "experiment.assay.binding": "Binding",
     "experiment.assay.activity": "Activity",
@@ -5147,6 +5163,17 @@ const I18N = {
     "question.soluprotCutoff.label": "SoluProt 컷오프",
     "question.soluprotCutoff.help": "필터 통과로 간주할 최소 SoluProt 점수입니다. (기본값: 0.5)",
     "question.diffdockLigand.label": "DiffDock 리간드",
+    "question.placerLigand.label": "앉힐 리간드",
+    "question.placerLigand.help": "구조 안 분자의 잔기 이름입니다. 예: LDP, 또는 번호가 붙은 D-LDP-501. 그 분자는 반드시 별도 사슬에 있어야 합니다. 비워 두면 PLACER가 매 반복마다 리간드를 임의로 고르고, 그러면 점수가 아무 의미도 갖지 못합니다.",
+    "question.placerSamples.label": "샘플링할 모델 수",
+    "question.placerSamples.help": "PLACER가 만들 모델 개수입니다. 모델 문서는 50~100을 권합니다. 기본값 50.",
+    "question.placerCutoff.label": "prmsd 기준값 (\u00c5)",
+    "question.placerCutoff.help": "예측 리간드 RMSD(옹스트롬)가 이 값보다 낮으면 믿을 만한 모델로 셉니다. 기본값 2.0이며, 낮출수록 엄격해집니다.",
+    "question.placerRerank.label": "모델 정렬 기준",
+    "question.placerRerank.help": "어느 점수로 최적 모델을 고를지 정합니다. 기본값이자 먼저 읽어야 할 값은 prmsd입니다.",
+    "choice.placerRerank.prmsd": "prmsd",
+    "choice.placerRerank.plddt": "plddt",
+    "choice.placerRerank.plddtPde": "plddt + pde",
     "question.diffdockLigand.help": "diffdock_ligand_smiles 또는 diffdock_ligand_sdf를 입력하세요.",
     "question.targetFasta.label": "타깃 FASTA",
     "question.targetFasta.help": "{af2ProviderPair}용 FASTA 또는 서열을 입력하세요.",
@@ -5340,6 +5367,7 @@ const I18N = {
     "runmode.soluprot": "SoluProt",
     "runmode.af2": "{af2Provider}",
     "runmode.diffdock": "DiffDock",
+    "runmode.placer": "PLACER",
     "setup.modeGuide.title": "모드 가이드",
     "setup.modeGuide.pipeline": "마지막 WT Diff 단계까지 전체 파이프라인을 한 번에 실행합니다.",
     "setup.modeGuide.surrogate":
@@ -5353,6 +5381,7 @@ const I18N = {
     "setup.modeGuide.soluprot": "용해도 점수 평가만 실행합니다.",
     "setup.modeGuide.af2": "{af2Provider} 구조 예측만 실행합니다.",
     "setup.modeGuide.diffdock": "단백질-리간드 도킹만 실행합니다.",
+    "setup.modeGuide.placer": "구조 안에 이미 있는 리간드를 앉혀 보고, 그 자리가 리간드를 얼마나 잘 붙드는지 점수를 냅니다.",
     "stop.full": "전체 (WT Diff)",
     "stage.msa": "MSA",
     "stage.rfd3": "RFD3",
@@ -5370,6 +5399,7 @@ const I18N = {
     "run.label.soluprot": "SoluProt 실행",
     "run.label.af2": "{af2Provider} 실행",
     "run.label.diffdock": "DiffDock 실행",
+    "run.label.placer": "PLACER 실행",
     "mode.pipeline": "파이프라인",
     "mode.surrogate": "Surrogate Triage",
     "mode.workflow": "워크플로우",
@@ -5380,6 +5410,7 @@ const I18N = {
     "mode.soluprot": "SoluProt",
     "mode.af2": "{af2Provider}",
     "mode.diffdock": "DiffDock",
+    "mode.placer": "PLACER",
     "run.launching": "{mode} 실행 {id} 시작...",
     "run.started": "실행 시작: {id}",
     "run.failed": "실행 실패: {error}",
@@ -5425,6 +5456,7 @@ const I18N = {
     "feedback.stage.novelty": "WT Diff",
     "feedback.stage.rfd3": "RFD3",
     "feedback.stage.diffdock": "DiffDock",
+    "feedback.stage.placer": "PLACER",
     "feedback.stage.other": "기타",
     "experiment.assay.binding": "결합",
     "experiment.assay.activity": "활성",
@@ -6005,8 +6037,9 @@ const RUN_MODE_OPTIONS = [
   { labelKey: "runmode.soluprot", value: "soluprot" },
   { labelKey: "runmode.af2", value: "af2" },
   { labelKey: "runmode.diffdock", value: "diffdock" },
+  { labelKey: "runmode.placer", value: "placer" },
 ];
-const STANDALONE_RUN_MODE_VALUES = new Set(["rfd3", "bioemu", "msa", "design", "soluprot", "af2", "diffdock"]);
+const STANDALONE_RUN_MODE_VALUES = new Set(["rfd3", "bioemu", "msa", "design", "soluprot", "af2", "diffdock", "placer"]);
 const RUN_MODE_PRIMARY_OPTIONS = [
   { labelKey: "runmode.pipeline", value: "pipeline" },
   { labelKey: "runmode.workflow", value: "workflow" },
@@ -9756,6 +9789,25 @@ const QUESTION_PRESETS = {
     questionKey: "question.soluprotCutoff.help",
     default: 0.5,
   },
+  placer_ligand: {
+    labelKey: "question.placerLigand.label",
+    questionKey: "question.placerLigand.help",
+  },
+  placer_n_samples: {
+    labelKey: "question.placerSamples.label",
+    questionKey: "question.placerSamples.help",
+    default: 50,
+  },
+  placer_prmsd_cutoff: {
+    labelKey: "question.placerCutoff.label",
+    questionKey: "question.placerCutoff.help",
+    default: 2.0,
+  },
+  placer_rerank: {
+    labelKey: "question.placerRerank.label",
+    questionKey: "question.placerRerank.help",
+    default: "prmsd",
+  },
   diffdock_ligand: {
     labelKey: "question.diffdockLigand.label",
     questionKey: "question.diffdockLigand.help",
@@ -9865,6 +9917,7 @@ const ANSWER_BOOL_KEYS = new Set([
 ]);
 
 const ANSWER_INT_KEYS = new Set([
+  "placer_n_samples",
   "num_seq_per_tier",
   "evolution_pool_size",
   "evolution_initial_samples",
@@ -9892,6 +9945,7 @@ const ANSWER_INT_KEYS = new Set([
 ]);
 
 const ANSWER_FLOAT_KEYS = new Set([
+  "placer_prmsd_cutoff",
   "sampling_temp",
   "soluprot_cutoff",
   "af2_plddt_cutoff",
@@ -9979,6 +10033,7 @@ const FEEDBACK_STAGES = [
   { labelKey: "feedback.stage.novelty", value: "novelty" },
   { labelKey: "feedback.stage.rfd3", value: "rfd3" },
   { labelKey: "feedback.stage.diffdock", value: "diffdock" },
+  { labelKey: "feedback.stage.placer", value: "placer" },
   { labelKey: "feedback.stage.other", value: "other" },
 ];
 
@@ -10029,6 +10084,7 @@ const FEEDBACK_STAGE_KEYS = {
   novelty: "feedback.stage.novelty",
   rfd3: "feedback.stage.rfd3",
   diffdock: "feedback.stage.diffdock",
+  placer: "feedback.stage.placer",
   other: "feedback.stage.other",
 };
 
@@ -10059,6 +10115,7 @@ const ARTIFACT_STAGE_ORDER = [
   "pdb_preprocess",
   "query_pdb_check",
   "diffdock",
+  "placer",
   "ligand_mask",
   "surface_mask",
   "mask_consensus",
@@ -10084,6 +10141,7 @@ const STAGE_LABELS = {
   pdb_preprocess: { en: "PDB Preprocess", ko: "PDB 전처리" },
   query_pdb_check: { en: "Query/PDB Check", ko: "Query/PDB 검증" },
   diffdock: { en: "DiffDock", ko: "DiffDock" },
+  placer: { en: "PLACER", ko: "PLACER" },
   ligand_mask: { en: "Ligand Mask", ko: "리간드 마스킹" },
   surface_mask: { en: "Surface Mask", ko: "표면 마스킹" },
   mask_consensus: { en: "Mask Consensus", ko: "마스킹 합의" },
@@ -10113,6 +10171,7 @@ const PROGRESS_PLANS = {
   msa: ["msa", "done"],
   af2: ["af2", "relax", "done"],
   diffdock: ["diffdock", "done"],
+  placer: ["placer", "done"],
   evolution: ["evo_init", "evo_pool", "evo_sampling", "evo_train_eval", "evo_surrogate", "evo_topk_eval", "done"],
 };
 
@@ -14681,6 +14740,44 @@ function buildManualPlan(mode) {
     );
   }
 
+  if (mode === "placer") {
+    questions.push(
+      {
+        id: "target_input",
+        labelKey: "question.proteinPdb.label",
+        questionKey: "question.proteinPdb.help",
+        required: true,
+      },
+      {
+        id: "placer_ligand",
+        labelKey: "question.placerLigand.label",
+        questionKey: "question.placerLigand.help",
+        required: true,
+      },
+      {
+        id: "placer_n_samples",
+        labelKey: "question.placerSamples.label",
+        questionKey: "question.placerSamples.help",
+        required: false,
+        default: 50,
+      },
+      {
+        id: "placer_prmsd_cutoff",
+        labelKey: "question.placerCutoff.label",
+        questionKey: "question.placerCutoff.help",
+        required: false,
+        default: 2.0,
+      },
+      {
+        id: "placer_rerank",
+        labelKey: "question.placerRerank.label",
+        questionKey: "question.placerRerank.help",
+        required: false,
+        default: "prmsd",
+      }
+    );
+  }
+
   if (mode === "diffdock") {
     questions.push(
       {
@@ -14717,6 +14814,7 @@ function updateRunLabel() {
     soluprot: "run.label.soluprot",
     af2: "run.label.af2",
     diffdock: "run.label.diffdock",
+    placer: "run.label.placer",
   };
   const key = labels[state.runMode];
   el.runBtn.textContent = key ? t(key) : "Run";
@@ -15051,6 +15149,10 @@ async function ensureRunModeForRunId(runId, status) {
   if (rawStage === "af2") {
     state.runModeById[runId] = "af2";
     return "af2";
+  }
+  if (rawStage === "placer") {
+    state.runModeById[runId] = "placer";
+    return "placer";
   }
   if (rawStage === "diffdock") {
     state.runModeById[runId] = "diffdock";
@@ -18728,6 +18830,26 @@ function renderQuestions(questions) {
       );
     }
 
+    if (q.id === "placer_rerank") {
+      const current = String(state.answers.placer_rerank || q.default || "prmsd").trim();
+      state.answers.placer_rerank = ["prmsd", "plddt", "plddt_pde"].includes(current)
+        ? current
+        : "prmsd";
+      renderChoiceButtons(
+        card,
+        [
+          { labelKey: "choice.placerRerank.prmsd", value: "prmsd" },
+          { labelKey: "choice.placerRerank.plddt", value: "plddt" },
+          { labelKey: "choice.placerRerank.plddtPde", value: "plddt_pde" },
+        ],
+        state.answers.placer_rerank,
+        (value) => {
+          state.answers.placer_rerank = value;
+          updateRunEligibility(normalizedQuestions);
+        }
+      );
+    }
+
     if (q.id === "rfd3_use") {
       let current = state.answers.rfd3_use;
       if (typeof current !== "boolean") {
@@ -20758,7 +20880,7 @@ function buildAnswerPayload(mode = state.runMode) {
     };
   }
   if (answers.target_input && !answers.target_pdb && !answers.target_fasta) {
-    if (mode === "diffdock") {
+    if (mode === "diffdock" || mode === "placer") {
       answers.target_pdb = answers.target_input;
     } else {
       const key = detectTargetKey(answers.target_input) || "target_pdb";
@@ -21428,6 +21550,21 @@ async function runPipeline(overrideAnswers = null) {
       },
       currentProjectRoundContext()
     );
+  } else if (mode === "placer") {
+    toolName = "pipeline.placer";
+    args = withProjectRoundContext(
+      {
+        run_id: runId,
+        target_pdb: answers.target_pdb || "",
+        ligand: String(answers.placer_ligand || "").trim(),
+        n_samples: Number(answers.placer_n_samples) > 0 ? Number(answers.placer_n_samples) : 50,
+        rerank: ["prmsd", "plddt", "plddt_pde"].includes(String(answers.placer_rerank || ""))
+          ? String(answers.placer_rerank)
+          : "prmsd",
+        prmsd_cutoff: Number(answers.placer_prmsd_cutoff) > 0 ? Number(answers.placer_prmsd_cutoff) : 2.0,
+      },
+      currentProjectRoundContext()
+    );
   } else if (mode === "diffdock") {
     toolName = "pipeline.diffdock";
     args = withProjectRoundContext(
@@ -21754,6 +21891,16 @@ async function resumeCurrentRun(runIdArg = state.currentRunId, { targetTab = "mo
       af2_max_template_date: String(payload.af2_max_template_date || "2020-05-14"),
       af2_extra_flags: payload.af2_extra_flags || undefined,
       dry_run: Boolean(payload.dry_run),
+    };
+  } else if (inferredMode === "placer") {
+    resumeToolName = "pipeline.placer";
+    resumeArgs = {
+      run_id: runId,
+      target_pdb: String(payload.target_pdb || ""),
+      ligand: String(payload.ligand || ""),
+      n_samples: Number(payload.n_samples) > 0 ? Number(payload.n_samples) : 50,
+      rerank: String(payload.rerank || "prmsd"),
+      prmsd_cutoff: Number(payload.prmsd_cutoff) > 0 ? Number(payload.prmsd_cutoff) : 2.0,
     };
   } else if (inferredMode === "diffdock") {
     resumeToolName = "pipeline.diffdock";
