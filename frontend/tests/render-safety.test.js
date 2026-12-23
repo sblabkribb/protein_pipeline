@@ -107,6 +107,7 @@ test("unfinished features are marked admin-only everywhere they are offered", ()
     assert.match(tag, /data-admin-only/, anchor);
     assert.match(tag, /class="[^"]*\bhidden\b/, anchor);
   }
+  assert.match(read("theme.css"), /\[data-admin-only\]\.hidden \{\s*display: none !important;/);
   assert.match(app, /ADMIN_TABS\.has\(raw\) && !isAdminUser\(\)\) return "home"/);
   assert.match(read("guided.js"), /user\.role !== "admin"/);
 });

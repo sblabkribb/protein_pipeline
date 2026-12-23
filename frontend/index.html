@@ -5,8 +5,8 @@
     <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net/npm/3dmol@2.0.4/build/3Dmol-min.js; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' http://127.0.0.1:18080; worker-src 'self' blob:; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'self'" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>RAPID Protein Design Platform</title>
-    <link rel="stylesheet" href="./styles.css?v=20261223_2" />
-    <link rel="stylesheet" href="./theme.css?v=20261223_2" />
+    <link rel="stylesheet" href="./styles.css?v=20261223_3" />
+    <link rel="stylesheet" href="./theme.css?v=20261223_3" />
   </head>
   <body data-session="none">
     <div class="bg-grid" aria-hidden="true"></div>
@@ -222,66 +222,96 @@
           <div class="tab-content-shell">
             <div class="panel panel-block home-shell">
               <div class="panel-header home-header">
-                <h2 data-i18n="home.title">Solubility/Stability Workspace</h2>
-                <p data-i18n="home.desc">Target design runs, current rounds, and result triage in one workspace.</p>
+                <h2 data-i18n="home.title">Design soluble, stable proteins</h2>
+                <p data-i18n="home.desc">RAPID turns one target into a ranked list of designs worth testing.</p>
               </div>
-              <div class="experiment-launchpad">
-                <button class="home-mode-card launchpad-primary" type="button" data-home-target="experiment">
-                  <span class="launchpad-eyebrow" data-i18n="home.launchpad.primary">Primary workflow</span>
-                  <h3 data-i18n="home.launchpad.newExperiment">New Experiment</h3>
-                  <p data-i18n="home.launchpad.newExperimentDesc">
-                    Choose Fast, Advanced, Surrogate, or Workflow Studio based on the control you need.
-                  </p>
+              <ol class="home-flow">
+                <li>
+                  <div class="flow-art" aria-hidden="true"><img src="./images/protein-target.webp" alt="" width="400" height="400" /></div>
+                  <strong data-i18n="home.flow.target.title">Target</strong>
+                  <span data-i18n="home.flow.target.desc">Upload a structure or a sequence</span>
+                </li>
+                <li>
+                  <div class="flow-art" aria-hidden="true"><div class="flow-seq"><span>MQIFVKTLTG</span><span>M<b>K</b>IFVKT<b>P</b><b>E</b>G</span><span>MQ<b>V</b>FV<b>R</b>TL<b>D</b>G</span><span>M<b>R</b>I<b>Y</b>VKTL<b>E</b>G</span></div></div>
+                  <strong data-i18n="home.flow.design.title">New sequences</strong>
+                  <span data-i18n="home.flow.design.desc">ProteinMPNN rewrites the residues you leave open</span>
+                </li>
+                <li>
+                  <div class="flow-art" aria-hidden="true"><img class="flow-under" src="./images/protein-target.webp" alt="" width="400" height="400" /><img class="flow-over" src="./images/protein-design.webp" alt="" width="400" height="400" /></div>
+                  <strong data-i18n="home.flow.check.title">Checks</strong>
+                  <span data-i18n="home.flow.check.desc">SoluProt scores solubility, AF2 predicts the fold</span>
+                </li>
+                <li>
+                  <div class="flow-art" aria-hidden="true"><div class="flow-rank"><i></i><i></i><i></i><i></i><i></i></div></div>
+                  <strong data-i18n="home.flow.rank.title">Ranked candidates</strong>
+                  <span data-i18n="home.flow.rank.desc">Pick the designs worth testing in the lab</span>
+                </li>
+              </ol>
+              <section class="home-section" aria-labelledby="homeStartHeading">
+                <h3 id="homeStartHeading" data-i18n="home.start.title">Choose how to start</h3>
+                <div class="experiment-choice-grid">
+                <button class="experiment-choice-btn" type="button" data-experiment-target="fast">
+                  <svg class="choice-art" viewBox="0 0 240 130" aria-hidden="true" focusable="false"><path class="art-paper" d="M24 30h36l16 16v54H24z"/><path class="art-line" d="M60 30v16h16"/><path class="art-text" d="M34 60h32M34 71h32M34 82h20"/><path class="art-line" d="M90 65H118M112 59l6 6-6 6"/><image href="./images/protein-design.webp" x="128" y="16" width="98" height="98"/></svg>
+                  <strong data-i18n="home.experimentChoice.fast.title">Fast</strong>
+                  <span data-i18n="home.experimentChoice.fast.desc">Upload one file and run with standard settings.</span>
                 </button>
-                <div class="launchpad-secondary-grid">
-                  <button class="launchpad-action-card" type="button" data-home-target="monitor">
-                    <span class="launchpad-step">01</span>
-                    <h3 data-i18n="home.launchpad.loadRun">Load Existing Run</h3>
-                    <p data-i18n="home.launchpad.loadRunDesc">Resume monitoring from the current run list.</p>
-                  </button>
-                  <button class="launchpad-action-card" type="button" data-home-target="analyze">
-                    <span class="launchpad-step">02</span>
-                    <h3 data-i18n="home.launchpad.analyzeResults">Analyze Results</h3>
-                    <p data-i18n="home.launchpad.analyzeResultsDesc">Review ranked candidates and comparison outputs.</p>
-                  </button>
+                <button class="experiment-choice-btn" type="button" data-experiment-target="advanced">
+                  <svg class="choice-art" viewBox="0 0 240 130" aria-hidden="true" focusable="false"><image href="./images/protein-sites.webp" x="12" y="14" width="102" height="102"/><g class="art-rail"><path d="M132 38h88M132 65h88M132 92h88"/></g><g class="art-fill"><path d="M132 38h58M132 65h26M132 92h44"/></g><g class="art-knob"><circle cx="190" cy="38" r="7"/><circle cx="158" cy="65" r="7"/><circle cx="176" cy="92" r="7"/></g></svg>
+                  <strong data-i18n="home.experimentChoice.advanced.title">Advanced</strong>
+                  <span data-i18n="home.experimentChoice.advanced.desc">Choose which residues to keep and set every step yourself.</span>
+                </button>
+                <button class="experiment-choice-btn" type="button" data-experiment-target="surrogate">
+                  <svg class="choice-art" viewBox="0 0 240 130" aria-hidden="true" focusable="false"><circle cx="22" cy="35" r="4.5" class="art-dot"/><circle cx="22" cy="50" r="4.5" class="art-dot"/><circle cx="22" cy="65" r="4.5" class="art-dot"/><circle cx="22" cy="80" r="4.5" class="art-dot"/><circle cx="22" cy="95" r="4.5" class="art-dot"/><circle cx="37" cy="35" r="4.5" class="art-dot"/><circle cx="37" cy="50" r="4.5" class="art-hit"/><circle cx="37" cy="65" r="4.5" class="art-dot"/><circle cx="37" cy="80" r="4.5" class="art-dot"/><circle cx="37" cy="95" r="4.5" class="art-dot"/><circle cx="52" cy="35" r="4.5" class="art-dot"/><circle cx="52" cy="50" r="4.5" class="art-dot"/><circle cx="52" cy="65" r="4.5" class="art-dot"/><circle cx="52" cy="80" r="4.5" class="art-dot"/><circle cx="52" cy="95" r="4.5" class="art-hit"/><circle cx="67" cy="35" r="4.5" class="art-dot"/><circle cx="67" cy="50" r="4.5" class="art-dot"/><circle cx="67" cy="65" r="4.5" class="art-dot"/><circle cx="67" cy="80" r="4.5" class="art-hit"/><circle cx="67" cy="95" r="4.5" class="art-dot"/><circle cx="82" cy="35" r="4.5" class="art-hit"/><circle cx="82" cy="50" r="4.5" class="art-dot"/><circle cx="82" cy="65" r="4.5" class="art-dot"/><circle cx="82" cy="80" r="4.5" class="art-dot"/><circle cx="82" cy="95" r="4.5" class="art-dot"/><circle cx="97" cy="35" r="4.5" class="art-dot"/><circle cx="97" cy="50" r="4.5" class="art-dot"/><circle cx="97" cy="65" r="4.5" class="art-dot"/><circle cx="97" cy="80" r="4.5" class="art-dot"/><circle cx="97" cy="95" r="4.5" class="art-dot"/><path class="art-line" d="M112 65H136M130 59l6 6-6 6"/><image href="./images/protein-design.webp" x="144" y="20" width="88" height="88"/></svg>
+                  <strong data-i18n="home.experimentChoice.surrogate.title">Pipeline + Surrogate</strong>
+                  <span data-i18n="home.experimentChoice.surrogate.desc">Screen many designs with a quick model, then run AF2 on the best.</span>
+                </button>
+                <button class="experiment-choice-btn" type="button" data-experiment-target="studio">
+                  <svg class="choice-art" viewBox="0 0 240 130" aria-hidden="true" focusable="false"><path class="art-line" d="M78 62h12M150 62h12"/><rect class="art-paper" x="14" y="30" width="64" height="64" rx="8"/><rect class="art-paper" x="88" y="30" width="64" height="64" rx="8"/><rect class="art-wait" x="162" y="30" width="64" height="64" rx="8"/><image href="./images/protein-target.webp" x="21" y="37" width="50" height="50"/><path class="art-text" d="M100 48h40M100 58h40M100 68h40M100 78h26"/><g class="art-tick"><circle cx="78" cy="94" r="9"/><circle cx="152" cy="94" r="9"/></g><path class="art-tickmark" d="M74 94l3 3 5-6M148 94l3 3 5-6"/><path class="art-play" d="M188 51l16 11-16 11z"/></svg>
+                  <strong data-i18n="home.experimentChoice.studio.title">Workflow Studio</strong>
+                  <span data-i18n="home.experimentChoice.studio.desc">Run one stage at a time and check each result before moving on.</span>
+                </button>
+                <button class="experiment-choice-btn hidden" data-admin-only type="button" data-experiment-target="evolution">
+                  <svg class="choice-art" viewBox="0 0 240 130" aria-hidden="true" focusable="false"><path class="art-line art-loop" d="M72 65a48 48 0 0 1 84-32M168 65a48 48 0 0 1-84 32"/><path class="art-line art-loop" d="M158 20v14h-14M82 110V96h14"/><image href="./images/protein-design.webp" x="87" y="32" width="66" height="66"/></svg>
+                  <strong data-i18n="home.experimentChoice.evolution.title">Evolution</strong>
+                  <span data-i18n="home.experimentChoice.evolution.desc">Learn from each round of results to propose the next designs.</span>
+                </button>
                 </div>
-              </div>
-              <div class="home-context-strip">
-                <div class="home-context-item home-context-item-select">
-                  <span data-i18n="home.context.project">Current Project</span>
-                  <select id="homeProjectSelector" class="run-selector">
-                    <option value="" data-i18n="home.select.projectPlaceholder">Select project</option>
-                  </select>
-                  <div class="home-context-actions">
-                    <button id="homeCreateProjectBtn" class="ghost" type="button" data-i18n="home.action.createProject">
-                      New Project
-                    </button>
+              </section>
+              <section class="home-section" aria-labelledby="homeContinueHeading">
+                <h3 id="homeContinueHeading" data-i18n="home.continue.title">Pick up where you left off</h3>
+                <div class="home-context-strip">
+                  <div class="home-context-item home-context-item-select">
+                    <span data-i18n="home.context.project">Current Project</span>
+                    <div class="home-context-row">
+                      <select id="homeProjectSelector" class="run-selector">
+                        <option value="" data-i18n="home.select.projectPlaceholder">Select project</option>
+                      </select>
+                      <button id="homeCreateProjectBtn" class="ghost" type="button" data-i18n="home.action.createProject">New Project</button>
+                    </div>
+                  </div>
+                  <div class="home-context-item hidden" data-admin-only>
+                    <span data-i18n="home.context.campaign">Evolution Campaign</span>
+                    <div class="home-context-row">
+                      <strong id="homeRoundStatusValue" data-i18n="home.context.empty">Not connected yet</strong>
+                      <button id="homeContinueRoundBtn" class="ghost hidden" data-admin-only type="button" data-i18n="home.action.continueRound">Continue Evolution</button>
+                    </div>
+                  </div>
+                  <div class="home-context-item">
+                    <span data-i18n="home.context.runs">Runs in Progress</span>
+                    <div class="home-context-row">
+                      <strong id="homeRunsValue">0</strong>
+                      <button id="homeOpenMonitorBtn" class="ghost" type="button" data-i18n="home.action.openMonitor">Open Monitor</button>
+                    </div>
+                  </div>
+                  <div class="home-context-item">
+                    <span data-i18n="home.context.report">Recent Result</span>
+                    <div class="home-context-row">
+                      <strong id="homeReportValue" data-i18n="home.context.empty">Not connected yet</strong>
+                      <button id="homeOpenAnalyzeBtn" class="ghost" type="button" data-i18n="home.action.openAnalyze">Open Analyze</button>
+                    </div>
                   </div>
                 </div>
-                <div class="home-context-item hidden" data-admin-only>
-                  <span data-i18n="home.context.campaign">Evolution Campaign</span>
-                  <strong id="homeRoundStatusValue" data-i18n="home.context.empty">Not connected yet</strong>
-                </div>
-                <div class="home-context-item">
-                  <span data-i18n="home.context.runs">Runs in Progress</span>
-                  <strong id="homeRunsValue">0</strong>
-                </div>
-                <div class="home-context-item">
-                  <span data-i18n="home.context.report">Recent Result</span>
-                  <strong id="homeReportValue" data-i18n="home.context.empty">Not connected yet</strong>
-                </div>
-              </div>
-              <div class="home-quick-actions">
-                <button id="homeContinueRoundBtn" class="ghost hidden" data-admin-only type="button" data-i18n="home.action.continueRound">
-                  Continue Evolution
-                </button>
-                <button id="homeOpenMonitorBtn" class="ghost" type="button" data-i18n="home.action.openMonitor">
-                  Open Monitor
-                </button>
-                <button id="homeOpenAnalyzeBtn" class="ghost" type="button" data-i18n="home.action.openAnalyze">
-                  Open Analyze
-                </button>
-              </div>
+              </section>
             </div>
           </div>
         </section>
@@ -2009,47 +2039,6 @@
       </div>
     </div>
 
-    <div id="experimentChoicePanel" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="experimentChoiceHeading">
-      <div class="overlay-card experiment-choice-card">
-        <div class="overlay-header">
-          <div>
-            <h4 id="experimentChoiceHeading" data-i18n="home.experimentChoice.title">Choose Experiment Type</h4>
-            <p class="hint" data-i18n="home.experimentChoice.desc">
-              Start with the path that matches how much setup and review control you need.
-            </p>
-          </div>
-          <button id="experimentChoiceClose" class="ghost" type="button" data-i18n="common.close">Close</button>
-        </div>
-        <div class="experiment-choice-grid">
-          <button class="experiment-choice-btn" type="button" data-experiment-target="fast">
-            <span class="experiment-choice-kicker" data-i18n="home.experimentChoice.fast.kicker">Default path</span>
-            <strong data-i18n="home.experimentChoice.fast.title">Fast</strong>
-            <span data-i18n="home.experimentChoice.fast.desc">Upload a target file or paste text, then run standard defaults.</span>
-          </button>
-          <button class="experiment-choice-btn" type="button" data-experiment-target="advanced">
-            <span class="experiment-choice-kicker" data-i18n="home.experimentChoice.advanced.kicker">Guided setup</span>
-            <strong data-i18n="home.experimentChoice.advanced.title">Advanced</strong>
-            <span data-i18n="home.experimentChoice.advanced.desc">Step through input, workflow, criteria, expert options, and review.</span>
-          </button>
-          <button class="experiment-choice-btn" type="button" data-experiment-target="surrogate">
-            <span class="experiment-choice-kicker" data-i18n="home.experimentChoice.surrogate.kicker">Budget triage</span>
-            <strong data-i18n="home.experimentChoice.surrogate.title">Surrogate</strong>
-            <span data-i18n="home.experimentChoice.surrogate.desc">Use SoluProt, K-means, and a local surrogate to reduce final AF2 calls.</span>
-          </button>
-          <button class="experiment-choice-btn hidden" data-admin-only type="button" data-experiment-target="evolution">
-            <span class="experiment-choice-kicker" data-i18n="home.experimentChoice.evolution.kicker">Iterative design</span>
-            <strong data-i18n="home.experimentChoice.evolution.title">Evolution</strong>
-            <span data-i18n="home.experimentChoice.evolution.desc">Configure active-learning rounds and Top K selection.</span>
-          </button>
-          <button class="experiment-choice-btn" type="button" data-experiment-target="studio">
-            <span class="experiment-choice-kicker" data-i18n="home.experimentChoice.studio.kicker">Stage review</span>
-            <strong data-i18n="home.experimentChoice.studio.title">Workflow Studio</strong>
-            <span data-i18n="home.experimentChoice.studio.desc">Build or resume a staged workflow with checkpoints.</span>
-          </button>
-        </div>
-      </div>
-    </div>
-
     <div id="settingsPanel" class="overlay hidden" role="dialog" aria-modal="true">
       <div class="overlay-card settings-card">
         <div class="overlay-header">
@@ -2471,6 +2460,6 @@
     integrity="sha384-gCVNmzC8IyU7AmfDiNbHLpM9ac5VhQb2mfDURiTqHrnEcI2qp/JsQVeeEd3sLdfq"
     crossorigin="anonymous"
     referrerpolicy="no-referrer"></script>
-    <script type="module" src="./app.js?v=20261223_2"></script>
+    <script type="module" src="./app.js?v=20261223_3"></script>
   </body>
 </html>

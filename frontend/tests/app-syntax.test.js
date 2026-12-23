@@ -143,11 +143,10 @@ test("all primary tabs share fluid shell width and responsive grid rules", () =>
   assert.match(styles, /\.tab-content-shell\s*\{[\s\S]*max-width:\s*min\(100%,\s*var\(--content-max\)\);[\s\S]*padding:\s*var\(--tab-shell-padding\);/m);
   assert.doesNotMatch(styles, /\.tab-panel\[data-tab="advanced"\]\s+\.tab-content-shell\s*\{[\s\S]*max-width:/m);
   assert.match(styles, /\.home-shell\s*\{[\s\S]*gap:\s*var\(--layout-gap\);/m);
-  assert.match(styles, /\.experiment-launchpad\s*\{[\s\S]*grid-template-columns:\s*minmax\(0,\s*1\.18fr\)\s+minmax\(clamp\(280px,\s*24vw,\s*420px\),\s*0\.82fr\);[\s\S]*gap:\s*var\(--layout-gap\);/m);
   assert.match(styles, /\.fast-grid,\s*\.evolution-grid\s*\{[\s\S]*gap:\s*var\(--layout-gap\);/m);
   assert.match(styles, /\.monitor-grid\s*\{[\s\S]*grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\);[\s\S]*gap:\s*var\(--layout-gap\);/m);
   assert.match(styles, /\.studio-grid\s*\{[\s\S]*grid-template-columns:\s*minmax\(clamp\(220px,\s*18vw,\s*300px\),\s*0\.34fr\)\s+minmax\(0,\s*1fr\);[\s\S]*gap:\s*var\(--layout-gap\);/m);
-  assert.match(styles, /@media \(max-width:\s*1180px\)\s*\{[\s\S]*\.experiment-launchpad,\s*\.fast-grid,\s*\.evolution-grid,\s*\.rounds-grid,\s*\.monitor-grid,\s*\.analyze-grid,\s*\.studio-grid[\s\S]*grid-template-columns:\s*1fr;/m);
+  assert.match(styles, /@media \(max-width:\s*1180px\)\s*\{[\s\S]*\.fast-grid,\s*\.evolution-grid,\s*\.rounds-grid,\s*\.monitor-grid,\s*\.analyze-grid,\s*\.studio-grid[\s\S]*grid-template-columns:\s*1fr;/m);
 });
 
 test("frontend uses RAPID platform branding", () => {
@@ -187,44 +186,23 @@ test("topbar removes duplicated usage and settings controls", () => {
   assert.doesNotMatch(source, /리포트 언어는 Settings/);
 });
 
-test("home screen is an experiment launchpad", () => {
+test("home explains a run and offers every start path directly", () => {
   const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
   const source = readFileSync(new URL("../app.js", import.meta.url), "utf8");
-  const styles = readFileSync(new URL("../styles.css", import.meta.url), "utf8");
+  const styles = readFileSync(new URL("../theme.css", import.meta.url), "utf8");
+  const home = html.slice(html.indexOf('id="tab-home"'), html.indexOf('id="tab-fast"'));
 
-  assert.match(html, /class="experiment-launchpad"/);
-  assert.match(source, /home\.launchpad\.newExperiment/);
-  assert.match(source, /home\.launchpad\.loadRun/);
-  assert.match(source, /home\.launchpad\.analyzeResults/);
-  assert.match(styles, /\.experiment-launchpad/);
-});
-
-test("home new experiment opens a mode chooser instead of forcing fast launch", () => {
-  const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
-  const source = readFileSync(new URL("../app.js", import.meta.url), "utf8");
-  const styles = readFileSync(new URL("../styles.css", import.meta.url), "utf8");
-
-  assert.match(html, /data-home-target="experiment"/);
-  assert.match(html, /id="experimentChoicePanel"/);
-  assert.match(html, /data-experiment-target="fast"/);
-  assert.match(html, /data-experiment-target="advanced"/);
-  assert.match(html, /data-experiment-target="surrogate"/);
-  assert.match(html, /data-experiment-target="evolution"/);
-  assert.match(html, /data-experiment-target="studio"/);
-  assert.doesNotMatch(html, /class="home-mode-card launchpad-primary" type="button" data-home-target="fast"/);
-
-  assert.match(source, /function openExperimentChoicePanel/);
+  assert.match(home, /class="home-flow"/);
+  for (const target of ["fast", "advanced", "surrogate", "studio", "evolution"]) {
+    assert.match(home, new RegExp(`data-experiment-target="${target}"`));
+    assert.equal(source.split(`"home.experimentChoice.${target}.desc"`).length, 3, `${target} text in both languages`);
+  }
+  for (const [, file] of home.matchAll(/(?:src|href)="\.\/(images\/[^"]+)"/g)) {
+    assert.ok(readFileSync(new URL(`../${file}`, import.meta.url)).length > 0, file);
+  }
   assert.match(source, /function handleExperimentChoice/);
   assert.match(source, /querySelectorAll\("\[data-experiment-target\]"\)/);
-  assert.match(source, /"home\.experimentChoice\.surrogate\.title"/);
-  assert.match(source, /"home\.experimentChoice\.advanced\.title"/);
-  assert.match(source, /"home\.experimentChoice\.studio\.desc"/);
   assert.match(styles, /\.experiment-choice-grid/);
-  assert.match(styles, /\.overlay-card\.experiment-choice-card\s*\{[\s\S]*width:\s*min\(960px,\s*calc\(100vw - 32px\)\);/m);
-  assert.match(styles, /\.experiment-choice-grid\s*\{[\s\S]*grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\);/m);
-  assert.match(styles, /@media \(min-width:\s*1040px\)\s*\{[\s\S]*\.experiment-choice-grid\s*\{[\s\S]*grid-template-columns:\s*repeat\(4,\s*minmax\(0,\s*1fr\)\);/m);
-  assert.match(styles, /\.experiment-choice-btn strong\s*\{[\s\S]*word-break:\s*keep-all;/m);
-  assert.match(styles, /\.experiment-choice-card \.ghost\s*\{[\s\S]*white-space:\s*nowrap;/m);
 });
 
 test("surrogate triage is exposed through Advanced instead of a standalone sidebar tab", () => {
@@ -524,8 +502,8 @@ test("tutorial covers expert workflow controls and downstream review tools", () 
   assert.match(source, /id: "topbarMenu"[\s\S]*?target: "\.topbar-actions"/m);
 
   assert.match(source, /function applyTutorialStepContext/);
-  assert.match(source, /if \(step\?\.id === "experimentChoice"\) \{[\s\S]*?openExperimentChoicePanel\(\{ focusFirst: false \}\);[\s\S]*?return;\s*\}/m);
-  assert.match(source, /closeExperimentChoicePanel\(\);[\s\S]*?const setupStep = String\(step\?\.setupStep \|\| ""\)\.trim\(\);/m);
+  assert.match(source, /if \(step\?\.id === "experimentChoice"\) \{[\s\S]*?return;\s*\}/m);
+  assert.match(source, /const setupStep = String\(step\?\.setupStep \|\| ""\)\.trim\(\);/m);
   assert.match(source, /state\.setupStepIndex = stepIndex;/);
   assert.match(source, /"tutorial\.step\.homeProject\.title"/);
   assert.match(source, /"tutorial\.step\.homeRound\.title"/);

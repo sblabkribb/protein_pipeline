@@ -966,8 +966,6 @@ const el = {
   homeRoundStatusValue: document.getElementById("homeRoundStatusValue"),
   homeRunsValue: document.getElementById("homeRunsValue"),
   homeReportValue: document.getElementById("homeReportValue"),
-  experimentChoicePanel: document.getElementById("experimentChoicePanel"),
-  experimentChoiceClose: document.getElementById("experimentChoiceClose"),
   roundsProjectList: document.getElementById("roundsProjectList"),
   roundsList: document.getElementById("roundsList"),
   roundsDetail: document.getElementById("roundsDetail"),
@@ -2123,13 +2121,13 @@ const I18N = {
     "tutorial.section.settings.desc": "Copilot, top menu, and model providers.",
     "tutorial.step.home.title": "Start from the workspace",
     "tutorial.step.home.body":
-      "Use Home as the landing point. Select or create a project first; Evolution manages its campaign round inside that project.",
+      "Use Home as the landing point. Select or create a project first, then choose how to start a design.",
     "tutorial.step.home.hint": "A project keeps repeated optimization work traceable while round repair and manual edits stay in the Rounds tab.",
     "tutorial.step.experimentChoice.title": "Choose the right start path",
     "tutorial.step.experimentChoice.body":
-      "After clicking New Experiment, choose the setup path that matches the work. Fast is for a standard run with minimal input. Advanced is the guided full setup. Pipeline + Surrogate opens Advanced with AF2-budgeted surrogate triage already turned on — useful when the candidate pool is large and you want to cap expensive AF2/ColabFold calls. Evolution runs iterative search. Workflow Studio lets you inspect each stage before continuing.",
+      "Choose the setup path that matches the work. Fast is for a standard run with minimal input. Advanced is the guided full setup. Pipeline + Surrogate opens Advanced with AF2-budgeted surrogate triage already turned on — useful when the candidate pool is large and you want to cap expensive AF2/ColabFold calls. Workflow Studio lets you inspect each stage before continuing.",
     "tutorial.step.experimentChoice.hint":
-      "Use Fast for routine checks, Advanced for most planned runs, Pipeline + Surrogate to bound the AF2 budget, Evolution for repeated optimization, and Workflow Studio when stage-by-stage review matters.",
+      "Use Fast for routine checks, Advanced for most planned runs, Pipeline + Surrogate to bound the AF2 budget, and Workflow Studio when stage-by-stage review matters.",
     "tutorial.step.homeProject.title": "Create or select a project first",
     "tutorial.step.homeProject.body":
       "Projects group related targets, hypotheses, rounds, and reports. Create a project here or select an existing one before starting repeated work.",
@@ -2285,40 +2283,28 @@ const I18N = {
     "mcp.keys.lblCreated": "created",
     "mcp.keys.lblExpires": "expires",
     "mcp.keys.lblUsed": "last used",
-    "home.title": "Solubility/Stability Workspace",
-    "home.desc": "Target design runs, current rounds, and result triage in one workspace.",
-    "home.launchpad.primary": "Primary workflow",
-    "home.launchpad.newExperiment": "New Experiment",
-    "home.launchpad.newExperimentDesc": "Choose Fast, Advanced, Pipeline + Surrogate, or Workflow Studio based on the control you need.",
-    "home.launchpad.loadRun": "Load Existing Run",
-    "home.launchpad.loadRunDesc": "Resume monitoring from the current run list.",
-    "home.launchpad.analyzeResults": "Analyze Results",
-    "home.launchpad.analyzeResultsDesc": "Review ranked candidates and comparison outputs.",
-    "home.experimentChoice.title": "Choose experiment type",
-    "home.experimentChoice.desc": "Start with the path that matches how much setup and review control you need.",
-    "home.experimentChoice.fast.kicker": "Default path",
+    "home.title": "Design soluble, stable proteins",
+    "home.desc": "RAPID turns one target into a ranked list of designs worth testing.",
+    "home.start.title": "Choose how to start",
+    "home.continue.title": "Pick up where you left off",
+    "home.flow.target.title": "Target",
+    "home.flow.target.desc": "Upload a structure or a sequence",
+    "home.flow.design.title": "New sequences",
+    "home.flow.design.desc": "ProteinMPNN rewrites the residues you leave open",
+    "home.flow.check.title": "Checks",
+    "home.flow.check.desc": "SoluProt scores solubility, AF2 predicts the fold",
+    "home.flow.rank.title": "Ranked candidates",
+    "home.flow.rank.desc": "Pick the designs worth testing in the lab",
     "home.experimentChoice.fast.title": "Fast",
-    "home.experimentChoice.fast.desc": "Upload a target file or paste text, then run standard defaults.",
-    "home.experimentChoice.advanced.kicker": "Guided setup",
+    "home.experimentChoice.fast.desc": "Upload one file and run with standard settings.",
     "home.experimentChoice.advanced.title": "Advanced",
-    "home.experimentChoice.advanced.desc": "Step through input, workflow, criteria, expert options, and review.",
-    "home.experimentChoice.surrogate.kicker": "Budget triage",
+    "home.experimentChoice.advanced.desc": "Choose which residues to keep and set every step yourself.",
     "home.experimentChoice.surrogate.title": "Pipeline + Surrogate",
-    "home.experimentChoice.surrogate.desc": "Open Advanced with AF2-budgeted surrogate triage already turned on. You still start at the target input step and can add RFD3 or BioEmu before launch.",
-    "home.experimentChoice.evolution.kicker": "Iterative design",
+    "home.experimentChoice.surrogate.desc": "Screen many designs with a quick model, then run AF2 on the best.",
     "home.experimentChoice.evolution.title": "Evolution",
-    "home.experimentChoice.evolution.desc": "Configure active-learning rounds and Top K selection.",
-    "home.experimentChoice.studio.kicker": "Stage review",
+    "home.experimentChoice.evolution.desc": "Learn from each round of results to propose the next designs.",
     "home.experimentChoice.studio.title": "Workflow Studio",
-    "home.experimentChoice.studio.desc": "Build or resume a staged workflow with checkpoints.",
-    "home.card.fast.title": "Fast",
-    "home.card.fast.desc": "Start from a PDB or FASTA with pipeline defaults chosen for you.",
-    "home.card.advanced.title": "Advanced",
-    "home.card.advanced.desc": "Open the full configuration surface with all expert controls.",
-    "home.card.studio.title": "Studio",
-    "home.card.studio.desc": "Build and run a workflow stage by stage while watching the outputs.",
-    "home.card.evolution.title": "Evolution",
-    "home.card.evolution.desc": "Autonomous multi-round sequence design pipeline.",
+    "home.experimentChoice.studio.desc": "Run one stage at a time and check each result before moving on.",
     "surrogate.title": "Pipeline Surrogate Triage",
     "surrogate.desc":
       "Screen RAPID pipeline candidates with GPU-backed ESM embedding and a fixed AF2/ColabFold budget.",
@@ -3893,13 +3879,13 @@ const I18N = {
     "tutorial.section.settings.desc": "Copilot, 상단 메뉴, 모델 연결.",
     "tutorial.step.home.title": "워크스페이스에서 시작",
     "tutorial.step.home.body":
-      "Home은 시작 지점입니다. 먼저 프로젝트를 선택하거나 만들면 Evolution은 그 프로젝트 안에서 campaign round를 관리합니다.",
+      "Home은 시작 지점입니다. 먼저 프로젝트를 선택하거나 만든 뒤 시작 방법을 고릅니다.",
     "tutorial.step.home.hint": "프로젝트는 반복 최적화 추적에 쓰고, 라운드 수정/복구 같은 고급 작업은 Rounds 탭에서 처리합니다.",
     "tutorial.step.experimentChoice.title": "시작 경로를 고릅니다",
     "tutorial.step.experimentChoice.body":
-      "새 실험을 누른 뒤 작업 방식에 맞는 경로를 고릅니다. 빠른 실행은 최소 입력으로 표준 실행을 시작합니다. 고급 설정은 전체 설정을 단계별로 확인합니다. Pipeline + Surrogate는 대리모델 기반 AF2 예산 선별이 미리 켜진 고급 설정을 엽니다. 후보 pool이 커서 비싼 AF2/ColabFold 호출 수를 제한해야 할 때 쓰세요. Evolution은 반복 탐색용입니다. 스튜디오는 각 단계를 확인하고 이어 실행할 때 사용합니다.",
+      "작업 방식에 맞는 경로를 고릅니다. 빠른 실행은 최소 입력으로 표준 실행을 시작합니다. 고급 설정은 전체 설정을 단계별로 확인합니다. Pipeline + Surrogate는 대리모델 기반 AF2 예산 선별이 미리 켜진 고급 설정을 엽니다. 후보 pool이 커서 비싼 AF2/ColabFold 호출 수를 제한해야 할 때 쓰세요. 스튜디오는 각 단계를 확인하고 이어 실행할 때 사용합니다.",
     "tutorial.step.experimentChoice.hint":
-      "일상적인 확인은 빠른 실행, 계획된 실행은 고급 설정, AF2 예산을 제한할 때는 Pipeline + Surrogate, 반복 최적화는 Evolution, 단계별 검토가 필요하면 스튜디오를 선택하세요.",
+      "일상적인 확인은 빠른 실행, 계획된 실행은 고급 설정, AF2 예산을 제한할 때는 Pipeline + Surrogate, 단계별 검토가 필요하면 스튜디오를 선택하세요.",
     "tutorial.step.homeProject.title": "먼저 프로젝트를 만들거나 선택합니다",
     "tutorial.step.homeProject.body":
       "프로젝트는 관련 타깃, 가설, 라운드, 리포트를 묶는 상위 작업 공간입니다. 반복 작업을 시작하기 전에 여기서 프로젝트를 만들거나 기존 프로젝트를 선택하세요.",
@@ -4053,40 +4039,28 @@ const I18N = {
     "mcp.keys.lblCreated": "발급",
     "mcp.keys.lblExpires": "만료",
     "mcp.keys.lblUsed": "최근 사용",
-    "home.title": "용해도/안정성 워크스페이스",
-    "home.desc": "표적 설계 실행, 현재 회차, 결과 검토를 한 화면에서 다룹니다.",
-    "home.launchpad.primary": "기본 워크플로우",
-    "home.launchpad.newExperiment": "새 실험",
-    "home.launchpad.newExperimentDesc": "필요한 제어 수준에 따라 Fast, Advanced, Pipeline + Surrogate, Workflow Studio 중 선택합니다.",
-    "home.launchpad.loadRun": "기존 실행 불러오기",
-    "home.launchpad.loadRunDesc": "현재 실행 목록에서 모니터링을 이어갑니다.",
-    "home.launchpad.analyzeResults": "결과 분석",
-    "home.launchpad.analyzeResultsDesc": "후보 순위와 비교 결과를 검토합니다.",
-    "home.experimentChoice.title": "실험 유형 선택",
-    "home.experimentChoice.desc": "필요한 설정 범위와 검토 수준에 맞는 시작 경로를 선택하세요.",
-    "home.experimentChoice.fast.kicker": "기본 경로",
-    "home.experimentChoice.fast.title": "Fast",
-    "home.experimentChoice.fast.desc": "타깃 파일을 올리거나 텍스트를 입력해 표준 기본값으로 바로 실행합니다.",
-    "home.experimentChoice.advanced.kicker": "단계형 설정",
-    "home.experimentChoice.advanced.title": "Advanced",
-    "home.experimentChoice.advanced.desc": "입력, 워크플로우, 평가기준, 고급 옵션, 검토를 순서대로 설정합니다.",
-    "home.experimentChoice.surrogate.kicker": "예산 triage",
+    "home.title": "잘 녹고 안정한 단백질을 설계합니다",
+    "home.desc": "표적 하나에서 시작해, 실험해 볼 만한 설계 후보를 순위로 정리합니다.",
+    "home.start.title": "시작 방법 선택",
+    "home.continue.title": "이어서 작업하기",
+    "home.flow.target.title": "표적",
+    "home.flow.target.desc": "구조나 서열을 올립니다",
+    "home.flow.design.title": "새 서열",
+    "home.flow.design.desc": "고정하지 않은 잔기를 ProteinMPNN이 다시 설계합니다",
+    "home.flow.check.title": "검증",
+    "home.flow.check.desc": "SoluProt로 용해도를, AF2로 접힘 구조를 확인합니다",
+    "home.flow.rank.title": "후보 순위",
+    "home.flow.rank.desc": "실험할 만한 설계를 고릅니다",
+    "home.experimentChoice.fast.title": "빠른 실행",
+    "home.experimentChoice.fast.desc": "파일 하나만 올리면 표준 설정으로 바로 실행합니다.",
+    "home.experimentChoice.advanced.title": "고급 설정",
+    "home.experimentChoice.advanced.desc": "보존할 잔기와 모든 단계의 설정을 직접 정합니다.",
     "home.experimentChoice.surrogate.title": "Pipeline + Surrogate",
-    "home.experimentChoice.surrogate.desc": "AF2 예산 절감 triage가 미리 켜진 Advanced 설정을 엽니다. 타깃 입력 단계부터 시작하며, 필요하면 RFD3나 BioEmu도 함께 켤 수 있습니다.",
-    "home.experimentChoice.evolution.kicker": "반복 설계",
+    "home.experimentChoice.surrogate.desc": "많은 후보를 빠른 모델로 먼저 거르고, 상위 후보만 AF2로 확인합니다.",
     "home.experimentChoice.evolution.title": "Evolution",
-    "home.experimentChoice.evolution.desc": "학습 라운드와 Top K 선별 수를 조정해 반복 탐색합니다.",
-    "home.experimentChoice.studio.kicker": "단계별 검토",
-    "home.experimentChoice.studio.title": "Workflow Studio",
-    "home.experimentChoice.studio.desc": "체크포인트가 있는 단계별 워크플로우를 만들거나 이어 실행합니다.",
-    "home.card.fast.title": "Fast",
-    "home.card.fast.desc": "PDB 또는 FASTA만 넣으면 기본 파이프라인 설정으로 바로 시작합니다.",
-    "home.card.advanced.title": "Advanced",
-    "home.card.advanced.desc": "전문가용 전체 설정 화면으로 들어갑니다.",
-    "home.card.studio.title": "Studio",
-    "home.card.studio.desc": "단계를 보면서 워크플로우를 직접 구성하고 실행합니다.",
-    "home.card.evolution.title": "Evolution",
-    "home.card.evolution.desc": "다라운드 자동 유도 진화 파이프라인을 실행합니다.",
+    "home.experimentChoice.evolution.desc": "라운드마다 결과를 학습해 다음 후보를 제안합니다.",
+    "home.experimentChoice.studio.title": "스튜디오",
+    "home.experimentChoice.studio.desc": "한 단계씩 실행하고 결과를 확인한 뒤 다음으로 넘어갑니다.",
     "surrogate.title": "Pipeline Surrogate Triage",
     "surrogate.desc": "RAPID 파이프라인 후보를 GPU ESM embedding과 고정 AF2/ColabFold 예산으로 선별합니다.",
     "surrogate.input.label": "타깃 서열 또는 구조",
@@ -4130,8 +4104,8 @@ const I18N = {
     "home.action.createProject": "새 프로젝트",
     "home.action.createRound": "새 라운드",
     "home.action.continueRound": "Evolution 계속",
-    "home.action.openMonitor": "Monitor 열기",
-    "home.action.openAnalyze": "Analyze 열기",
+    "home.action.openMonitor": "모니터 열기",
+    "home.action.openAnalyze": "분석 열기",
     "home.select.projectPlaceholder": "프로젝트 선택",
     "home.select.roundPlaceholder": "라운드 선택",
     "home.prompt.projectName": "새 프로젝트 이름을 입력하세요.",
@@ -12826,10 +12800,8 @@ function renderTutorialContents() {
 function applyTutorialStepContext(step) {
   if (step?.id === "experimentChoice") {
     closeModelProvidersPanel();
-    openExperimentChoicePanel({ focusFirst: false });
     return;
   }
-  closeExperimentChoicePanel();
   if (step?.id === "modelProviders") {
     openModelProvidersPanel();
     setModelProviderAddOpen(false);
@@ -12868,7 +12840,6 @@ function renderTutorialStep() {
   if (!tutorialIsOpen()) return;
   renderTutorialContents();
   if (tutorialMenuMode) {
-    closeExperimentChoicePanel();
     closeModelProvidersPanel();
     el.tutorialOverlay?.classList.add("tutorial-menu-mode");
     if (el.tutorialStepMeta) el.tutorialStepMeta.textContent = t("tutorial.contents.meta");
@@ -12919,7 +12890,6 @@ function completeTutorial() {
 function closeTutorial({ complete = true, restoreTab = true } = {}) {
   if (!el.tutorialOverlay) return;
   if (complete) completeTutorial();
-  closeExperimentChoicePanel();
   closeModelProvidersPanel();
   el.tutorialOverlay.classList.add("hidden");
   el.tutorialOverlay.classList.remove("tutorial-menu-mode");
@@ -13047,24 +13017,9 @@ function openWorkflowStudioBuilderFromHome() {
   setMessage(t("home.message.studioBuilderReady"), "ai");
 }
 
-function closeExperimentChoicePanel() {
-  if (!el.experimentChoicePanel) return;
-  el.experimentChoicePanel.classList.add("hidden");
-}
-
-function openExperimentChoicePanel({ focusFirst = true } = {}) {
-  if (!el.experimentChoicePanel) return;
-  el.experimentChoicePanel.classList.remove("hidden");
-  const firstChoice = el.experimentChoicePanel.querySelector("[data-experiment-target]");
-  if (focusFirst && firstChoice && typeof firstChoice.focus === "function") {
-    firstChoice.focus({ preventScroll: true });
-  }
-}
-
 function handleExperimentChoice(target) {
   const normalizedTarget = String(target || "").trim();
   if (!normalizedTarget) return;
-  closeExperimentChoicePanel();
   if (normalizedTarget === "studio") {
     openWorkflowStudioBuilderFromHome();
     return;
@@ -13080,29 +13035,8 @@ function handleExperimentChoice(target) {
 
 function initHomeLauncher() {
   if (homeLauncherInitialized) return;
-  document.querySelectorAll("[data-home-target]").forEach((node) => {
-    node.addEventListener("click", () => {
-      const target = String(node.dataset.homeTarget || "").trim();
-      if (!target) return;
-      if (target === "experiment") {
-        openExperimentChoicePanel();
-        return;
-      }
-      if (target === "studio") {
-        openWorkflowStudioBuilderFromHome();
-        return;
-      }
-      setActiveTab(target);
-    });
-  });
   document.querySelectorAll("[data-experiment-target]").forEach((node) => {
     node.addEventListener("click", () => handleExperimentChoice(node.dataset.experimentTarget));
-  });
-  el.experimentChoiceClose?.addEventListener("click", closeExperimentChoicePanel);
-  el.experimentChoicePanel?.addEventListener("click", (event) => {
-    if (event.target === el.experimentChoicePanel) {
-      closeExperimentChoicePanel();
-    }
   });
   homeLauncherInitialized = true;
 }
