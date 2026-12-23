@@ -165,6 +165,8 @@ def _run_design(payload: dict[str, Any], *, job_id: str = "manual") -> dict[str,
     batch_size = int(payload.get("batch_size") or 1)
     sampling_temp = str(payload.get("sampling_temp") or "0.1")
     model_name = str(payload.get("model_name") or "v_48_020")
+    if not re.fullmatch(r"[A-Za-z0-9_]+", model_name):
+        raise ValueError("model_name must be the name of a bundled model")
     seed = int(payload.get("seed") or 0)
     backbone_noise = float(payload.get("backbone_noise") or 0.0)
     timeout_s = int(payload.get("timeout_s") or os.getenv("PROTEINMPNN_TIMEOUT_S", "21600"))

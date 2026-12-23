@@ -21,11 +21,13 @@ from typing import Any, Iterator
 import uuid
 
 try:
+    from http_worker_inputs import file_stem
     from http_worker_jobs import JobManager, job_id_from_request
 except ModuleNotFoundError:
     import sys
 
     sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from http_worker_inputs import file_stem
     from http_worker_jobs import JobManager, job_id_from_request
 
 
@@ -350,7 +352,7 @@ def _handle_search(payload: dict[str, Any], job_id: str) -> dict[str, Any]:
     max_hits = int(max_seqs) if max_seqs is not None else None
     timeout_s = int(payload.get("timeout_s") or os.getenv("MMSEQS_TIMEOUT_S", "21600"))
 
-    with tempfile.TemporaryDirectory(prefix=f"mmseqs-{job_id}-", dir=str(_tmp_root())) as tmp_raw:
+    with tempfile.TemporaryDirectory(prefix=f"mmseqs-{file_stem(job_id, default='job')}-", dir=str(_tmp_root())) as tmp_raw:
         tmp = Path(tmp_raw)
         query_path = tmp / "query.fasta"
         result_path = tmp / "result.tsv"
@@ -426,7 +428,7 @@ def _handle_cluster(payload: dict[str, Any], job_id: str) -> dict[str, Any]:
     if method not in {"linclust", "cluster"}:
         raise ValueError("cluster_method must be linclust or cluster")
 
-    with tempfile.TemporaryDirectory(prefix=f"mmseqs-cluster-{job_id}-", dir=str(_tmp_root())) as tmp_raw:
+    with tempfile.TemporaryDirectory(prefix=f"mmseqs-cluster-{file_stem(job_id, default='job')}-", dir=str(_tmp_root())) as tmp_raw:
         tmp = Path(tmp_raw)
         seq_path = tmp / "sequences.fasta"
         seq_path.write_text(sequences_fasta, encoding="utf-8")

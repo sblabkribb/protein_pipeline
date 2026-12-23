@@ -349,6 +349,8 @@ def test_worker_redirects_are_not_followed(monkeypatch):
     ("diffdock_extra_args", "--a\nid"), ("af2_extra_flags", "--x `id`"),
     ("relax_extra_flags", "-x | id"), ("rfd3_cli_args", "n_batches=1 && id"),
     ("bioemu_env", {"LD_PRELOAD": "/x.so"}), ("rfd3_env", {"PYTHONPATH": "/x"}),
+    ("bioemu_env", {"DOCKER_HOST": "tcp://x"}), ("rfd3_env", {"CUDA_VISIBLE_DEVICES": "3"}),
+    ("bioemu_steering_config_text", "_target_: os.getcwd"),
 ])
 def test_shell_syntax_is_refused(field, value):
     with pytest.raises(ValueError, match=field):
@@ -360,7 +362,7 @@ def test_ordinary_flags_still_pass():
         "target_fasta": ">a\nACDEFGHIK\n", "diffdock_config": "conf/default_inference_args.yaml",
         "diffdock_extra_args": "--samples_per_complex 10 --batch_size=5",
         "rfd3_cli_args": "diffusion_batch_size=4 n_batches=1",
-        "bioemu_env": {"BIOEMU_COLABFOLD_DIR": "/runpod-volume/bioemu"},
+        "bioemu_env": {"PYTORCH_CUDA_ALLOC_CONF": "expandable_segments:True"},
     })
     assert request.diffdock_extra_args == "--samples_per_complex 10 --batch_size=5"
 

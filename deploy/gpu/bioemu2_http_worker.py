@@ -32,16 +32,19 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import os
 from pathlib import Path
+import re
 import tempfile
 import traceback
 from typing import Any
 
 try:
+    from http_worker_inputs import allowed_env
     from http_worker_jobs import worker_gpu_pool, ConcurrencyLimiter, JobManager, job_id_from_query, job_id_from_request
 except ModuleNotFoundError:
     import sys
 
     sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from http_worker_inputs import allowed_env
     from http_worker_jobs import worker_gpu_pool, ConcurrencyLimiter, JobManager, job_id_from_query, job_id_from_request
 
 
@@ -284,12 +287,12 @@ def _run_sample(payload: dict[str, Any], *, job_id: str = "manual") -> dict[str,
             cmd.extend(["--num-steps", str(max(1, int(num_steps)))])
         checkpoint = str(payload.get("checkpoint") or "").strip()
         if checkpoint:
+            if not re.fullmatch(r"[A-Za-z0-9][\w.-]*(/[A-Za-z0-9][\w.-]*)?", checkpoint, re.ASCII):
+                raise ValueError("checkpoint must be a model name, not a path")
             cmd.extend(["--checkpoint", checkpoint])
 
         env = dict(os.environ)
-        extra_env = payload.get("env")
-        if isinstance(extra_env, dict):
-            env.update({str(k): str(v) for k, v in extra_env.items()})
+        env.update(allowed_env(payload.get("env")))
         # Only GPU 0 on this box; the other cards belong to other people.
         env.setdefault("CUDA_VISIBLE_DEVICES", os.getenv("BIOEMU2_CUDA_VISIBLE_DEVICES", "0"))
         # The checkpoint is already on disk.  Offline by default so a typo in

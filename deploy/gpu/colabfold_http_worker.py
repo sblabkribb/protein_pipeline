@@ -9,7 +9,6 @@ import io
 import json
 import os
 from pathlib import Path
-import shlex
 import subprocess
 import tarfile
 import tempfile
@@ -17,11 +16,13 @@ import traceback
 from typing import Any
 
 try:
+    from http_worker_inputs import tool_args
     from http_worker_jobs import JobManager, job_id_from_request
 except ModuleNotFoundError:
     import sys
 
     sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from http_worker_inputs import tool_args
     from http_worker_jobs import JobManager, job_id_from_request
 
 
@@ -160,10 +161,7 @@ def _model_type_from_payload(payload: dict[str, Any]) -> str | None:
 
 def _extra_flags_from_payload(payload: dict[str, Any]) -> list[str]:
     raw = payload.get("extra_flags") or payload.get("alphafold_extra_flags") or ""
-    text = str(raw).strip()
-    if not text:
-        return []
-    return shlex.split(text)
+    return tool_args(raw, field="extra_flags")
 
 
 def _archive_base64(results: Path) -> str:

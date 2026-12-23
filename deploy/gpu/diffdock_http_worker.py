@@ -16,16 +16,21 @@ import traceback
 from typing import Any
 
 try:
+    from http_worker_inputs import is_inside, simple_dir_name, tool_args
     from http_worker_jobs import JobManager, job_id_from_query, job_id_from_request
 except ModuleNotFoundError:
     import sys
 
     sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from http_worker_inputs import is_inside, simple_dir_name, tool_args
     from http_worker_jobs import JobManager, job_id_from_query, job_id_from_request
 
 
 JOBS = JobManager()
 import zipfile
+
+#: Options the worker sets itself.
+_WORKER_OPTIONS = ("--config", "--out_dir", "--protein_ligand_csv")
 
 
 def _json_response(handler: BaseHTTPRequestHandler, status: int, payload: dict[str, Any]) -> None:
@@ -66,7 +71,7 @@ def _zip_dir_b64(root: Path) -> str:
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
         for path in sorted(root.rglob("*")):
-            if path.is_file():
+            if path.is_file() and not path.is_symlink() and is_inside(path, root):
                 zf.write(path, path.relative_to(root).as_posix())
     return base64.b64encode(buf.getvalue()).decode("ascii")
 
@@ -108,7 +113,8 @@ def _run_dock(payload: dict[str, Any], *, job_id: str = "manual") -> dict[str, A
     if not health["ready"]:
         raise RuntimeError(f"DiffDock is not ready: {health}")
     timeout_s = int(payload.get("timeout_s") or os.getenv("DIFFDOCK_TIMEOUT_S", "21600"))
-    out_dir_name = str(payload.get("out_dir") or "results/").strip().strip("/") or "results"
+    out_dir_name = simple_dir_name(payload.get("out_dir"), field="out_dir", default="results")
+    extra_args = tool_args(payload.get("extra_args"), field="extra_args", reserved=_WORKER_OPTIONS)
     with tempfile.TemporaryDirectory(prefix="diffdock-", ignore_cleanup_errors=True) as tmp_raw:
         work = Path(tmp_raw)
         _prepare_inputs(work, payload)
@@ -140,9 +146,7 @@ def _run_dock(payload: dict[str, Any], *, job_id: str = "manual") -> dict[str, A
             "--out_dir",
             f"/work/{out_dir_name}",
         ]
-        extra_args = str(payload.get("extra_args") or "").strip()
-        if extra_args:
-            command.extend(extra_args.split())
+        command.extend(extra_args)
         proc = JOBS.run_command(job_id, command, timeout_s=timeout_s)
         out_dir = work / out_dir_name
         returncode = int(proc.returncode)
@@ -151,7 +155,7 @@ def _run_dock(payload: dict[str, Any], *, job_id: str = "manual") -> dict[str, A
             "stdout": proc.stdout[-12000:],
             "stderr": proc.stderr[-12000:],
         }
-        if out_dir.exists():
+        if out_dir.is_dir() and not out_dir.is_symlink() and is_inside(out_dir, work):
             output["out_dir_zip_b64"] = _zip_dir_b64(out_dir)
         subprocess.run(
             [
