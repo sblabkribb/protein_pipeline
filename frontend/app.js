@@ -2824,6 +2824,8 @@ const I18N = {
     "placerResult.summary": "scored {scored}, trustworthy {trustworthy} (cutoff {cutoff} \u00c5)",
     "placerResult.design": "Design",
     "placerResult.prmsd": "prmsd (\u00c5)",
+    "placerResult.models": "Models under the cutoff",
+    "placerResult.passOf": "{pass} of {total}",
     "placerResult.verdict": "Verdict",
     "placerResult.pass": "trustworthy",
     "placerResult.fail": "above the cutoff",
@@ -4597,6 +4599,8 @@ const I18N = {
     "placerResult.summary": "점수 낸 설계 {scored}개 중 {trustworthy}개가 기준을 통과했습니다 (기준값 {cutoff} \u00c5)",
     "placerResult.design": "설계",
     "placerResult.prmsd": "prmsd (\u00c5)",
+    "placerResult.models": "기준값 아래 모델",
+    "placerResult.passOf": "{total}개 중 {pass}개",
     "placerResult.verdict": "판정",
     "placerResult.pass": "믿을 만함",
     "placerResult.fail": "기준값 초과",
@@ -26929,11 +26933,25 @@ function placerCandidateRow(entry, cutoff) {
   row.appendChild(id);
 
   const prmsd = document.createElement("td");
+  // The worker reports the best and the mean of the models it sampled, not a
+  // single number, so the table shows the best one it found.
   const summary = entry && typeof entry.summary === "object" ? entry.summary : null;
-  const value = summary && Number.isFinite(Number(summary.prmsd)) ? Number(summary.prmsd) : null;
+  const value = summary && Number.isFinite(Number(summary.prmsd_best))
+    ? Number(summary.prmsd_best)
+    : null;
   prmsd.textContent = value === null ? "-" : value.toFixed(2);
   prmsd.className = "placer-number";
   row.appendChild(prmsd);
+
+  const models = document.createElement("td");
+  const passCount = Number(summary?.pass_count);
+  const modelCount = Number(summary?.model_count);
+  models.textContent =
+    Number.isFinite(passCount) && Number.isFinite(modelCount)
+      ? t("placerResult.passOf", { pass: String(passCount), total: String(modelCount) })
+      : "-";
+  models.className = "placer-number";
+  row.appendChild(models);
 
   const verdict = document.createElement("td");
   if (entry && entry.error) {
@@ -26942,7 +26960,8 @@ function placerCandidateRow(entry, cutoff) {
   } else if (value === null) {
     verdict.textContent = "-";
   } else {
-    const trustworthy = value < cutoff;
+    const trustworthy =
+      typeof summary?.trustworthy === "boolean" ? summary.trustworthy : value < cutoff;
     verdict.textContent = t(trustworthy ? "placerResult.pass" : "placerResult.fail");
     verdict.className = `placer-verdict ${trustworthy ? "placer-verdict-pass" : "placer-verdict-fail"}`;
   }
@@ -26987,7 +27006,12 @@ function placerTierSection(tierPayload, path) {
   const table = document.createElement("table");
   table.className = "placer-table";
   const header = document.createElement("tr");
-  for (const key of ["placerResult.design", "placerResult.prmsd", "placerResult.verdict"]) {
+  for (const key of [
+    "placerResult.design",
+    "placerResult.prmsd",
+    "placerResult.models",
+    "placerResult.verdict",
+  ]) {
     const cell = document.createElement("th");
     cell.textContent = t(key);
     header.appendChild(cell);

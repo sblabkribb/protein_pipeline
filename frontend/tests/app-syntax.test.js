@@ -604,11 +604,15 @@ test("the monitor shows PLACER's binding-site scores without trusting the file's
   const card = src.slice(src.indexOf("function placerCandidateRow("), src.indexOf("async function renderPlacerResults("));
   assert.ok(!/innerHTML/.test(card), "the card must not build markup from the file");
   assert.match(card, /id\.textContent = String\(entry\?\.id \|\| "-"\)/);
+  // The worker reports prmsd_best, not prmsd: reading the wrong key empties the column.
+  assert.match(card, /Number\(summary\.prmsd_best\)/);
+  assert.ok(!/summary\.prmsd\b(?!_)/.test(card), "the card must not read a plain summary.prmsd");
+  assert.match(card, /summary\?\.trustworthy === "boolean" \? summary\.trustworthy/);
   assert.match(card, /verdict\.textContent = placerErrorText\(String\(entry\.error\)\)/);
   // Only the run's own PLACER files are read.
   assert.match(src, /\/\^placer\\\/tier_\[\^\/\]\+\\\.json\$\//);
   // Both languages carry the card's text.
-  for (const key of ["placerResult.title", "placerResult.summary", "placerResult.pass", "placerResult.error.noModel"]) {
+  for (const key of ["placerResult.title", "placerResult.summary", "placerResult.pass", "placerResult.passOf", "placerResult.error.noModel"]) {
     assert.equal((src.match(new RegExp(`"${key.replace(".", "\\.")}":`, "g")) || []).length, 2, `${key} needs EN and KO`);
   }
 });
