@@ -571,6 +571,103 @@ def _ca_coords_by_chain(pdb_text: str, *, chains: list[str] | None = None) -> di
     return out
 
 
+def _ca_entries_by_chain(
+    pdb_text: str, *, chains: list[str] | None = None
+) -> dict[str, list[tuple[tuple[int, str], str, tuple[float, float, float]]]]:
+    """CA atoms per chain in file order, each with its residue key and name."""
+
+    residues = residues_by_chain(pdb_text, only_atom_records=True)
+    chain_set = set(chains) if chains is not None else None
+    out: dict[str, list[tuple[tuple[int, str], str, tuple[float, float, float]]]] = {}
+    for chain_id, res_list in residues.items():
+        if chain_set is not None and chain_id not in chain_set:
+            continue
+        entries: list[tuple[tuple[int, str], str, tuple[float, float, float]]] = []
+        for res in res_list:
+            for atom in res.atoms:
+                if atom.atom_name.strip().upper() == "CA":
+                    entries.append(
+                        (
+                            (res.resseq, res.icode),
+                            res.resname.strip().upper(),
+                            (atom.x, atom.y, atom.z),
+                        )
+                    )
+                    break
+        if entries:
+            out[chain_id] = entries
+    return out
+
+
+def _sequence_offset(ref_names: list[str], mob_names: list[str]) -> int | None:
+    """Where the shorter residue-name run sits inside the longer one.
+
+    Returns None unless it sits in exactly one place. Two structures of the
+    same protein then line up by sequence even when their residue numbers do
+    not, which is what makes a frame-shifted comparison avoidable. A designed
+    backbone carries a different sequence and matches nowhere, so it keeps the
+    residue-number pairing instead.
+    """
+
+    if len(ref_names) < 2 or len(mob_names) < 2:
+        return None
+    ref_text = "\x00".join(ref_names)
+    mob_text = "\x00".join(mob_names)
+    if len(mob_names) <= len(ref_names):
+        first = ref_text.find(mob_text)
+        if first < 0 or ref_text.find(mob_text, first + 1) >= 0:
+            return None
+        return ref_text[:first].count("\x00") if first else 0
+    first = mob_text.find(ref_text)
+    if first < 0 or mob_text.find(ref_text, first + 1) >= 0:
+        return None
+    return -(mob_text[:first].count("\x00") if first else 0)
+
+
+def _match_ca_by_sequence(
+    ref_entries: dict[str, list[tuple[tuple[int, str], str, tuple[float, float, float]]]],
+    mob_entries: dict[str, list[tuple[tuple[int, str], str, tuple[float, float, float]]]],
+    *,
+    chains: list[str] | None = None,
+    include_positions: dict[str, set[tuple[int, str]]] | None = None,
+) -> tuple[list[tuple[float, float, float]], list[tuple[float, float, float]]] | None:
+    """Pair CA atoms by where the sequences line up, not by residue number."""
+
+    chain_order = chains or sorted(set(ref_entries) & set(mob_entries))
+    ref: list[tuple[float, float, float]] = []
+    mob: list[tuple[float, float, float]] = []
+    matched_any = False
+    for chain_id in chain_order:
+        ref_list = ref_entries.get(chain_id) or []
+        mob_list = mob_entries.get(chain_id) or []
+        if not ref_list or not mob_list:
+            continue
+        offset = _sequence_offset(
+            [name for _, name, _ in ref_list], [name for _, name, _ in mob_list]
+        )
+        if offset is None:
+            return None
+        matched_any = True
+        allowed = (
+            include_positions.get(chain_id)
+            if isinstance(include_positions, dict)
+            else None
+        )
+        for mob_index, (_, _, mob_xyz) in enumerate(mob_list):
+            ref_index = mob_index + offset
+            if ref_index < 0 or ref_index >= len(ref_list):
+                continue
+            ref_key, _, ref_xyz = ref_list[ref_index]
+            # The mask names reference residues, so it is read on that side.
+            if allowed is not None and ref_key not in allowed:
+                continue
+            ref.append(ref_xyz)
+            mob.append(mob_xyz)
+    if not matched_any or len(ref) < 2:
+        return None
+    return ref, mob
+
+
 def _match_ca_coords(
     ref_coords: dict[str, dict[tuple[int, str], tuple[float, float, float]]],
     mob_coords: dict[str, dict[tuple[int, str], tuple[float, float, float]]],
@@ -695,15 +792,38 @@ def ca_rmsd(
     *,
     chains: list[str] | None = None,
     include_positions: dict[str, set[tuple[int, str]]] | None = None,
+    allow_sequence_match: bool = False,
 ) -> float | None:
-    ref_coords = _ca_coords_by_chain(pdb_ref, chains=chains)
-    mob_coords = _ca_coords_by_chain(pdb_mobile, chains=chains)
-    ref, mob = _match_ca_coords(
-        ref_coords,
-        mob_coords,
-        chains=chains,
-        include_positions=include_positions,
-    )
+    """CA RMSD after a rigid-body superposition.
+
+    CA atoms are paired by residue number. Two structures of one protein can
+    still be numbered differently (a crystal structure starting at residue 4
+    with gaps against a model numbered from 1), and pairing those by number
+    compares residues that are not the same residue, which inflates the RMSD
+    far beyond the real difference. With allow_sequence_match the residue
+    names are lined up first, and the numbers are only fallen back on when the
+    sequences do not identify one alignment.
+    """
+
+    ref, mob = [], []
+    if allow_sequence_match:
+        matched = _match_ca_by_sequence(
+            _ca_entries_by_chain(pdb_ref, chains=chains),
+            _ca_entries_by_chain(pdb_mobile, chains=chains),
+            chains=chains,
+            include_positions=include_positions,
+        )
+        if matched is not None:
+            ref, mob = matched
+    if len(ref) < 2:
+        ref_coords = _ca_coords_by_chain(pdb_ref, chains=chains)
+        mob_coords = _ca_coords_by_chain(pdb_mobile, chains=chains)
+        ref, mob = _match_ca_coords(
+            ref_coords,
+            mob_coords,
+            chains=chains,
+            include_positions=include_positions,
+        )
     # Two matched CA atoms are enough for a meaningful rigid-body superposition.
     # Keep returning None for 0/1 matched atoms because that alignment is too weak
     # to use as a structural gate.

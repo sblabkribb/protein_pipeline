@@ -2477,6 +2477,9 @@ def _filter_backbones_by_target_rmsd(
             prepared_pdb_text,
             chains=chain_list,
             include_positions=gate_include_positions,
+            # Both gates compare a backbone against the target it came from,
+            # where the numbering frames often differ.
+            allow_sequence_match=True,
         )
         if not isinstance(rmsd, (int, float)):
             entry = dict(item)
