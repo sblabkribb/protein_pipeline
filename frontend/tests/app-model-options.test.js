@@ -178,3 +178,20 @@ test("PLACER carries Korean and English text", () => {
     assert.equal(hits.length, 2, `${key} needs one en and one ko string, found ${hits.length}`);
   }
 });
+
+test("every structure predictor the server accepts is offered in the UI", () => {
+  // A predictor the server takes but the UI never shows is unreachable for
+  // anyone who does not call the tool by hand.
+  for (const value of ["colabfold", "af2", "esmfold", "boltz2"]) {
+    assert.ok(
+      source.includes(`value: "${value}" }`) || source.includes(`value="${value}"`),
+      `the predictor ${value} is missing from the UI`,
+    );
+  }
+  for (const key of ["choice.af2Provider.esmfold", "choice.af2Provider.boltz2"]) {
+    assert.ok(source.includes(`"${key}": "`), `${key} has no label`);
+  }
+  // Both new predictors fold without an MSA; the parser must know their names.
+  assert.match(source, /raw === "esmfold" \|\| raw === "esm" \|\| raw === "esmfold2"/);
+  assert.match(source, /raw === "boltz2" \|\| raw === "boltz"/);
+});

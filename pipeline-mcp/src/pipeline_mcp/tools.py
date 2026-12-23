@@ -606,14 +606,20 @@ def _as_float(value: object | None, default: float) -> float:
 
 
 def _as_af2_provider(value: object | None, default: str = "colabfold") -> str:
-    raw = str(value or "").strip().lower()
+    raw = str(value or "").strip().lower().replace("-", "").replace("_", "")
     if not raw:
         raw = str(default or "colabfold").strip().lower()
     if raw in {"colabfold", "cf"}:
         return "colabfold"
     if raw in {"af2", "alphafold", "alphafold2"}:
         return "af2"
-    raise ValueError("af2_provider must be one of: colabfold, af2")
+    if raw in {"esmfold", "esm", "esmfold2"}:
+        return "esmfold"
+    if raw in {"boltz2", "boltz"}:
+        return "boltz2"
+    raise ValueError(
+        "af2_provider must be one of: colabfold, af2, esmfold, boltz2"
+    )
 
 
 def _now_iso() -> str:
@@ -708,7 +714,12 @@ def _af2_records_from_inputs(
 
 
 def _af2_provider_label(provider: str) -> str:
-    return "ColabFold" if provider == "colabfold" else "AlphaFold2"
+    return {
+        "colabfold": "ColabFold",
+        "af2": "AlphaFold2",
+        "esmfold": "ESMFold",
+        "boltz2": "Boltz-2",
+    }.get(provider, "AlphaFold2")
 
 
 def _select_af2_client(
@@ -722,6 +733,12 @@ def _select_af2_client(
             # Backward-compatible fallback for older deployments without ColabFold endpoint.
             return runner.af2, "af2"
         return None, "colabfold"
+    # ESMFold and Boltz-2 have no stand-in: a run that asks for one and finds
+    # it unconfigured should say so rather than quietly fold with AlphaFold.
+    if requested == "esmfold":
+        return getattr(runner, "esmfold", None), "esmfold"
+    if requested == "boltz2":
+        return getattr(runner, "boltz2", None), "boltz2"
     if runner.af2 is not None:
         return runner.af2, "af2"
     return None, "af2"
@@ -8398,7 +8415,7 @@ def _pipeline_run_schema() -> dict[str, Any]:
             "af2_db_preset": {"type": "string"},
             "af2_max_template_date": {"type": "string"},
             "af2_extra_flags": {"type": "string"},
-            "af2_provider": {"type": "string", "enum": ["colabfold", "af2"]},
+            "af2_provider": {"type": "string", "enum": ["colabfold", "af2", "esmfold", "boltz2"]},
             "af2_plddt_cutoff": {"type": "number"},
             "af2_rmsd_cutoff": {"type": "number"},
             "af2_max_candidates_per_tier": {"type": "integer"},
@@ -8808,7 +8825,7 @@ def tool_definitions() -> list[dict[str, Any]]:
                     "af2_db_preset": {"type": "string"},
                     "af2_max_template_date": {"type": "string"},
                     "af2_extra_flags": {"type": "string"},
-                    "af2_provider": {"type": "string", "enum": ["colabfold", "af2"]},
+                    "af2_provider": {"type": "string", "enum": ["colabfold", "af2", "esmfold", "boltz2"]},
                     "run_id": {"type": "string"},
                     "dry_run": {"type": "boolean"},
                     "evolution_mode": {
@@ -9158,7 +9175,7 @@ def tool_definitions() -> list[dict[str, Any]]:
                     "af2_db_preset": {"type": "string"},
                     "af2_max_template_date": {"type": "string"},
                     "af2_extra_flags": {"type": "string"},
-                    "af2_provider": {"type": "string", "enum": ["colabfold", "af2"]},
+                    "af2_provider": {"type": "string", "enum": ["colabfold", "af2", "esmfold", "boltz2"]},
                     "af2_chain_ids": {"type": "array", "items": {"type": "string"}},
                     "run_id": {"type": "string"},
                     "force": {"type": "boolean"},

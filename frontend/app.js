@@ -3354,7 +3354,7 @@ const I18N = {
     "question.noveltyEnabled.label": "WT Diff",
     "question.noveltyEnabled.help": "Run the final WT Diff comparison for AF2-selected sequences.",
     "question.af2Provider.label": "Structure Predictor",
-    "question.af2Provider.help": "Choose structure prediction provider.",
+    "question.af2Provider.help": "Which model folds the designs. ColabFold and AlphaFold2 use an MSA. ESMFold and Boltz-2 fold from the sequence alone: they finish sooner and need no MSA, but they usually score lower, so the pLDDT and RMSD cutoffs may let nothing through unless you loosen them.",
     "question.rfd3MaxReturn.label": "RFD3 Return Count",
     "question.rfd3MaxReturn.help": "Maximum number of RFD3 backbone designs to keep.",
     "question.rfd3TargetRmsdCutoff.label": "RFD3 Input-Backbone RMSD Limit",
@@ -3484,6 +3484,8 @@ const I18N = {
     "choice.novelty.off": "Disable WT Diff",
     "choice.af2Provider.colabfold": "ColabFold (default)",
     "choice.af2Provider.af2": "AlphaFold2",
+    "choice.af2Provider.esmfold": "ESMFold (no MSA, fast)",
+    "choice.af2Provider.boltz2": "Boltz-2 (no MSA)",
     "choice.compareRmsdScope.off": "Off",
     "choice.compareRmsdScope.input": "Input only",
     "choice.compareRmsdScope.backbone": "Backbone only",
@@ -5129,7 +5131,7 @@ const I18N = {
     "question.noveltyEnabled.label": "WT Diff",
     "question.noveltyEnabled.help": "AF2 선택 서열에 대해 마지막 WT Diff 비교를 실행합니다.",
     "question.af2Provider.label": "구조 예측기",
-    "question.af2Provider.help": "구조 예측 provider를 선택하세요.",
+    "question.af2Provider.help": "설계를 접을 모델을 고릅니다. ColabFold과 AlphaFold2는 MSA를 사용합니다. ESMFold과 Boltz-2는 서열만으로 접기 때문에 더 빠르고 MSA가 필요 없지만, 점수가 대체로 낮게 나옵니다. 따라서 pLDDT와 RMSD 기준값을 완화하지 않으면 아무것도 통과하지 못할 수 있습니다.",
     "question.rfd3MaxReturn.label": "RFD3 반환 개수",
     "question.rfd3MaxReturn.help": "보존할 RFD3 백본 디자인 최대 개수입니다.",
     "question.rfd3TargetRmsdCutoff.label": "RFD3 input-backbone RMSD 제한",
@@ -5259,6 +5261,8 @@ const I18N = {
     "choice.novelty.off": "WT Diff 사용 안 함",
     "choice.af2Provider.colabfold": "ColabFold (기본)",
     "choice.af2Provider.af2": "AlphaFold2",
+    "choice.af2Provider.esmfold": "ESMFold (MSA 없이 빠름)",
+    "choice.af2Provider.boltz2": "Boltz-2 (MSA 없음)",
     "choice.compareRmsdScope.off": "끄기",
     "choice.compareRmsdScope.input": "입력만",
     "choice.compareRmsdScope.backbone": "백본만",
@@ -5647,6 +5651,12 @@ function parseAf2Provider(value) {
   if (raw === "colabfold") {
     return "colabfold";
   }
+  if (raw === "esmfold" || raw === "esm" || raw === "esmfold2") {
+    return "esmfold";
+  }
+  if (raw === "boltz2" || raw === "boltz" || raw === "boltz-2") {
+    return "boltz2";
+  }
   return "";
 }
 
@@ -5682,6 +5692,8 @@ function af2ProviderName(provider = activeAf2Provider(), lang = state.lang) {
   const parsed = parseAf2Provider(provider);
   if (parsed === "af2") return "AlphaFold2";
   if (parsed === "colabfold") return "ColabFold";
+  if (parsed === "esmfold") return "ESMFold";
+  if (parsed === "boltz2") return "Boltz-2";
   return "AF2";
 }
 
@@ -8706,6 +8718,12 @@ function renderWorkflowStudio() {
                   )}</option>
                   <option value="af2"${String(value || "") === "af2" ? " selected" : ""}>${escapeHtml(
                     af2ProviderName("af2", state.lang || "en")
+                  )}</option>
+                  <option value="esmfold"${String(value || "") === "esmfold" ? " selected" : ""}>${escapeHtml(
+                    af2ProviderName("esmfold", state.lang || "en")
+                  )}</option>
+                  <option value="boltz2"${String(value || "") === "boltz2" ? " selected" : ""}>${escapeHtml(
+                    af2ProviderName("boltz2", state.lang || "en")
                   )}</option>
                 </select>
               `
@@ -18959,6 +18977,8 @@ function renderQuestions(questions) {
         [
           { labelKey: "choice.af2Provider.colabfold", value: "colabfold" },
           { labelKey: "choice.af2Provider.af2", value: "af2" },
+          { labelKey: "choice.af2Provider.esmfold", value: "esmfold" },
+          { labelKey: "choice.af2Provider.boltz2", value: "boltz2" },
         ],
         state.answers.af2_provider,
         (value) => {
@@ -19502,6 +19522,8 @@ function renderQuestions(questions) {
           [
             { labelKey: "choice.af2Provider.colabfold", value: "colabfold" },
             { labelKey: "choice.af2Provider.af2", value: "af2" },
+            { labelKey: "choice.af2Provider.esmfold", value: "esmfold" },
+            { labelKey: "choice.af2Provider.boltz2", value: "boltz2" },
           ],
           state.answers.af2_provider,
           (value) => {

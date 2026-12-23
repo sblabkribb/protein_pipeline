@@ -571,6 +571,103 @@ class LocalHTTPRosettaRelaxClient:
 
 
 @dataclass(frozen=True)
+class LocalHTTPESMFoldClient:
+    """ESMFold over the plain HTTP worker protocol.
+
+    ESMFold folds from the sequence alone, so it takes no MSA, no template
+    date and no AlphaFold preset. Those arguments are accepted and ignored,
+    which is what lets this client stand in for the AlphaFold one wherever
+    the pipeline folds a batch. The worker keys its answer under "records";
+    the ColabFold worker uses "results", so both are read here.
+    """
+
+    base_url: str
+    token: str | None = None
+    timeout_s: float = 21600.0
+    endpoint_id: str | None = None
+
+    def predict(
+        self,
+        sequences: list[SequenceRecord],
+        *,
+        model_preset: str = "monomer",
+        db_preset: str = "full_dbs",
+        max_template_date: str | None = None,
+        extra_flags: str | None = None,
+        resume_job_ids: dict[str, str] | None = None,
+        on_job_id: Any | None = None,
+    ) -> dict[str, Any]:
+        del model_preset, db_preset, max_template_date, resume_job_ids
+        payload: dict[str, Any] = {
+            "sequences": [{"id": seq.id, "sequence": seq.sequence} for seq in sequences],
+        }
+        if extra_flags:
+            payload["extra_flags"] = str(extra_flags)
+        output = LocalHttpRunClient(self.base_url, self.token, self.timeout_s).run(payload)
+        job_id = str(output.get("job_id") or "").strip()
+        if job_id and on_job_id:
+            for seq in sequences:
+                on_job_id(seq.id, job_id)
+        for key in ("records", "results"):
+            records = output.get(key)
+            if isinstance(records, dict) and all(seq.id in records for seq in sequences):
+                stripped = _strip_inline_archive_payloads(records)
+                return stripped if isinstance(stripped, dict) else records
+        if len(sequences) == 1 and ("ranked_0_pdb" in output or "best_plddt" in output):
+            stripped = _strip_inline_archive_payloads(output)
+            return {sequences[0].id: stripped if isinstance(stripped, dict) else output}
+        raise RuntimeError(
+            "the ESMFold worker answered without a structure for every sequence asked for"
+        )
+
+
+@dataclass(frozen=True)
+class LocalHTTPBoltz2Client:
+    """Boltz-2 over the plain HTTP worker protocol.
+
+    The worker folds one chain set per job and answers with that job's own
+    structure, so this client submits a job per sequence and gathers them
+    under the ids the pipeline uses. Chains of one complex are joined with
+    ':', which is what the worker expects.
+    """
+
+    base_url: str
+    token: str | None = None
+    timeout_s: float = 21600.0
+    endpoint_id: str | None = None
+
+    def predict(
+        self,
+        sequences: list[SequenceRecord],
+        *,
+        model_preset: str = "monomer",
+        db_preset: str = "full_dbs",
+        max_template_date: str | None = None,
+        extra_flags: str | None = None,
+        resume_job_ids: dict[str, str] | None = None,
+        on_job_id: Any | None = None,
+    ) -> dict[str, Any]:
+        del model_preset, db_preset, max_template_date, resume_job_ids
+        results: dict[str, Any] = {}
+        runner = LocalHttpRunClient(self.base_url, self.token, self.timeout_s)
+        for seq in sequences:
+            payload: dict[str, Any] = {"sequence": str(seq.sequence or "").strip()}
+            if extra_flags:
+                payload["extra_flags"] = str(extra_flags)
+            output = runner.run(payload)
+            job_id = str(output.get("job_id") or "").strip()
+            if job_id and on_job_id:
+                on_job_id(seq.id, job_id)
+            if "ranked_0_pdb" not in output and "best_plddt" not in output:
+                raise RuntimeError(
+                    f"the Boltz-2 worker answered without a structure for {seq.id}"
+                )
+            stripped = _strip_inline_archive_payloads(output)
+            results[seq.id] = stripped if isinstance(stripped, dict) else output
+        return results
+
+
+@dataclass(frozen=True)
 class LocalHTTPAlphaFold2Client:
     base_url: str
     token: str | None = None

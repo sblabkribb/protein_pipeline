@@ -26,6 +26,8 @@ from .clients.soluprot import SoluProtClient
 from .clients.gemini import GeminiClient
 from .clients.local_http import LocalHTTPAlphaFold2Client
 from .clients.local_http import LocalHTTPBioEmuClient
+from .clients.local_http import LocalHTTPBoltz2Client
+from .clients.local_http import LocalHTTPESMFoldClient
 from .clients.local_http import LocalHTTPDiffDockClient
 from .clients.local_http import LocalHTTPMMseqsClient
 from .clients.local_http import LocalHTTPRFD3Client
@@ -149,6 +151,28 @@ def build_runner(*, provider_user: str | None = None) -> PipelineRunner:
         )
     elif cfg.runpod.colabfold_endpoint_id:
         colabfold = AlphaFold2RunPodClient(runpod=runpod, endpoint_id=cfg.runpod.colabfold_endpoint_id)
+
+    # ESMFold and Boltz-2 fold without an MSA, so they stand in for the
+    # AlphaFold clients wherever a run asks for them as its predictor.
+    esmfold = None
+    esmfold_provider = _provider(provider_store, "esmfold", provider_user)
+    if _provider_is_http(esmfold_provider):
+        esmfold = LocalHTTPESMFoldClient(
+            base_url=esmfold_provider["base_url"],
+            token=esmfold_provider.get("token") or None,
+            timeout_s=float(esmfold_provider.get("timeout_s") or 21600),
+            endpoint_id="local-http-esmfold",
+        )
+
+    boltz2 = None
+    boltz2_provider = _provider(provider_store, "boltz2", provider_user)
+    if _provider_is_http(boltz2_provider):
+        boltz2 = LocalHTTPBoltz2Client(
+            base_url=boltz2_provider["base_url"],
+            token=boltz2_provider.get("token") or None,
+            timeout_s=float(boltz2_provider.get("timeout_s") or 21600),
+            endpoint_id="local-http-boltz2",
+        )
 
     af2 = None
     af2_provider = _provider(provider_store, "alphafold2", provider_user)
@@ -328,6 +352,8 @@ def build_runner(*, provider_user: str | None = None) -> PipelineRunner:
         soluprot=soluprot,
         colabfold=colabfold,
         af2=af2,
+        esmfold=esmfold,
+        boltz2=boltz2,
         rfd3=rfd3,
         bioemu=bioemu,
         bioemu2=bioemu2,

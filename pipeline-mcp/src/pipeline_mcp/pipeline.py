@@ -88,6 +88,8 @@ _SAFE_ID_RE = re.compile(r"[^a-zA-Z0-9_.-]+")
 _AF2_ALLOWED_AA = set("ACDEFGHIKLMNPQRSTVWYX")
 _AF2_PROVIDER_COLABFOLD = "colabfold"
 _AF2_PROVIDER_AF2 = "af2"
+_AF2_PROVIDER_ESMFOLD = "esmfold"
+_AF2_PROVIDER_BOLTZ2 = "boltz2"
 _AF2_RMSD_REFERENCE_MODE_PARENT_BACKBONE = "parent_backbone"
 # Bumping this invalidates RMSD values cached by an earlier, differently-framed
 # comparison so they are recomputed instead of read back from metrics.json.
@@ -2717,22 +2719,51 @@ def _resolve_pipeline_chain_strategy(
 
 
 def _normalize_af2_provider(value: object | None) -> str:
-    raw = str(value or "").strip().lower()
+    raw = str(value or "").strip().lower().replace("-", "").replace("_", "")
     if raw in {"af2", "alphafold", "alphafold2"}:
         return _AF2_PROVIDER_AF2
     if raw in {"colabfold", "cf"}:
         return _AF2_PROVIDER_COLABFOLD
+    if raw in {"esmfold", "esm", "esmfold2"}:
+        return _AF2_PROVIDER_ESMFOLD
+    if raw in {"boltz2", "boltz"}:
+        return _AF2_PROVIDER_BOLTZ2
     return _AF2_PROVIDER_COLABFOLD
 
 
+_AF2_PROVIDER_LABELS = {
+    _AF2_PROVIDER_COLABFOLD: "ColabFold",
+    _AF2_PROVIDER_AF2: "AlphaFold2",
+    _AF2_PROVIDER_ESMFOLD: "ESMFold",
+    _AF2_PROVIDER_BOLTZ2: "Boltz-2",
+}
+
+_AF2_PROVIDER_HINTS = {
+    _AF2_PROVIDER_COLABFOLD: "set COLABFOLD_ENDPOINT_ID",
+    _AF2_PROVIDER_AF2: "set ALPHAFOLD2_ENDPOINT_ID (RunPod) or AF2_URL",
+    _AF2_PROVIDER_ESMFOLD: (
+        "set an http_api provider for the model key 'esmfold'"
+    ),
+    _AF2_PROVIDER_BOLTZ2: (
+        "set an http_api provider for the model key 'boltz2'"
+    ),
+}
+
+
+def _af2_provider_needs_msa(provider: str) -> bool:
+    """ESMFold and Boltz-2 fold from the sequence alone."""
+
+    return provider in {_AF2_PROVIDER_COLABFOLD, _AF2_PROVIDER_AF2}
+
+
 def _af2_provider_display_name(provider: str) -> str:
-    return "ColabFold" if provider == _AF2_PROVIDER_COLABFOLD else "AlphaFold2"
+    return _AF2_PROVIDER_LABELS.get(provider, "AlphaFold2")
 
 
 def _af2_provider_config_hint(provider: str) -> str:
-    if provider == _AF2_PROVIDER_COLABFOLD:
-        return "set COLABFOLD_ENDPOINT_ID"
-    return "set ALPHAFOLD2_ENDPOINT_ID (RunPod) or AF2_URL"
+    return _AF2_PROVIDER_HINTS.get(
+        provider, "set ALPHAFOLD2_ENDPOINT_ID (RunPod) or AF2_URL"
+    )
 
 
 def _split_multichain_sequence(seq: str) -> list[str]:
@@ -4170,6 +4201,9 @@ class PipelineRunner:
     soluprot: SoluProtClient | None = None
     colabfold: Any | None = None
     af2: Any | None = None
+    # Predictors that fold without an MSA; a run picks one with af2_provider.
+    esmfold: Any | None = None
+    boltz2: Any | None = None
     rfd3: Any | None = None
     bioemu: Any | None = None
     bioemu2: Any | None = None
@@ -4197,9 +4231,12 @@ class PipelineRunner:
         current_request_payload = _normalize_request_payload(request)
         errors: list[str] = []
         af2_provider = _normalize_af2_provider(getattr(request, "af2_provider", None))
-        af2_client = (
-            self.colabfold if af2_provider == _AF2_PROVIDER_COLABFOLD else self.af2
-        )
+        af2_client = {
+            _AF2_PROVIDER_COLABFOLD: self.colabfold,
+            _AF2_PROVIDER_AF2: self.af2,
+            _AF2_PROVIDER_ESMFOLD: self.esmfold,
+            _AF2_PROVIDER_BOLTZ2: self.boltz2,
+        }.get(af2_provider, self.af2)
         if (
             af2_client is None
             and af2_provider == _AF2_PROVIDER_COLABFOLD
