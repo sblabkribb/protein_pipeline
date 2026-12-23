@@ -2734,7 +2734,7 @@ def _normalize_af2_provider(value: object | None) -> str:
 _AF2_PROVIDER_LABELS = {
     _AF2_PROVIDER_COLABFOLD: "ColabFold",
     _AF2_PROVIDER_AF2: "AlphaFold2",
-    _AF2_PROVIDER_ESMFOLD: "ESMFold",
+    _AF2_PROVIDER_ESMFOLD: "ESMFold2",
     _AF2_PROVIDER_BOLTZ2: "Boltz-2",
 }
 

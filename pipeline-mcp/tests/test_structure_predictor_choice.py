@@ -57,7 +57,7 @@ def test_each_predictor_has_a_name_and_a_hint():
     for provider in ("colabfold", "af2", "esmfold", "boltz2"):
         assert _af2_provider_display_name(provider) not in ("", None)
         assert _af2_provider_config_hint(provider)
-    assert _af2_provider_display_name("esmfold") == "ESMFold"
+    assert _af2_provider_display_name("esmfold") == "ESMFold2"
     assert _af2_provider_display_name("boltz2") == "Boltz-2"
 
 

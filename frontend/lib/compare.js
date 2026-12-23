@@ -142,6 +142,40 @@ function hitListHasMetricPair(rows = [], xKey = "", yKey = "") {
   );
 }
 
+export function hitListDesignModelColumnEnabled(rows = []) {
+  // Only worth a column when a run actually used both design models.
+  return rows.some((row) => String(row?.design_model || "") === "ligandmpnn");
+}
+
+export function placerPrmsdValue(row) {
+  // A row PLACER never scored carries null, and Number(null) is 0, which
+  // would read as a perfect score. Only a real number counts.
+  const raw = row?.placer_prmsd;
+  if (raw === null || raw === undefined || raw === "") return null;
+  const value = Number(raw);
+  return Number.isFinite(value) ? value : null;
+}
+
+export function hitListPlacerColumnEnabled(rows = []) {
+  return rows.some((row) => placerPrmsdValue(row) !== null);
+}
+
+export function designModelLabel(value, row = null) {
+  // The wild type is a reference, not a design, so no model wrote it.
+  if (row && String(row.source || "") === "wt") return "-";
+  return String(value || "") === "ligandmpnn" ? "LigandMPNN" : "ProteinMPNN";
+}
+
+export function hitListPlacerCell(row) {
+  // The worker's own verdict rides along with the number, so a reader does
+  // not have to remember the cutoff the run used.
+  const value = placerPrmsdValue(row);
+  if (value === null) return "-";
+  const verdict =
+    typeof row?.placer_pass === "boolean" ? ` ${row.placer_pass ? "\u2713" : "\u2717"}` : "";
+  return `${value.toFixed(2)}${verdict}`;
+}
+
 export function hitListRelaxColumnEnabled(rows = [], result = {}) {
   return hitListHasRelaxMetrics(rows) || result?.relax_enabled === true;
 }

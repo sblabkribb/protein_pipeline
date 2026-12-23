@@ -91,6 +91,11 @@ import {
   extractDesignChainsFromPayload,
   filterPdbTextByChains,
   hitListRelaxColumnEnabled,
+  hitListDesignModelColumnEnabled,
+  hitListPlacerColumnEnabled,
+  hitListPlacerCell,
+  placerPrmsdValue,
+  designModelLabel,
   runCompareHasRelaxMetrics,
   selectResidueStripMetrics,
   isArtifactNotFoundError,
@@ -3354,7 +3359,7 @@ const I18N = {
     "question.noveltyEnabled.label": "WT Diff",
     "question.noveltyEnabled.help": "Run the final WT Diff comparison for AF2-selected sequences.",
     "question.af2Provider.label": "Structure Predictor",
-    "question.af2Provider.help": "Which model folds the designs. ColabFold and AlphaFold2 use an MSA. ESMFold and Boltz-2 fold from the sequence alone: they finish sooner and need no MSA, but they usually score lower, so the pLDDT and RMSD cutoffs may let nothing through unless you loosen them.",
+    "question.af2Provider.help": "Which model folds the designs. ColabFold and AlphaFold2 use an MSA. ESMFold2 and Boltz-2 fold from the sequence alone: they finish sooner and need no MSA, but they usually score lower, so the pLDDT and RMSD cutoffs may let nothing through unless you loosen them.",
     "question.rfd3MaxReturn.label": "RFD3 Return Count",
     "question.rfd3MaxReturn.help": "Maximum number of RFD3 backbone designs to keep.",
     "question.rfd3TargetRmsdCutoff.label": "RFD3 Input-Backbone RMSD Limit",
@@ -3484,7 +3489,7 @@ const I18N = {
     "choice.novelty.off": "Disable WT Diff",
     "choice.af2Provider.colabfold": "ColabFold (default)",
     "choice.af2Provider.af2": "AlphaFold2",
-    "choice.af2Provider.esmfold": "ESMFold (no MSA, fast)",
+    "choice.af2Provider.esmfold": "ESMFold2 (no MSA, fast)",
     "choice.af2Provider.boltz2": "Boltz-2 (no MSA)",
     "choice.compareRmsdScope.off": "Off",
     "choice.compareRmsdScope.input": "Input only",
@@ -3771,6 +3776,8 @@ const I18N = {
     "analyze.hitList.weight.plddt": "pLDDT W",
     "analyze.hitList.weight.rmsd": "RMSD W",
     "analyze.hitList.weight.novelty": "WT Diff W (off)",
+    "analyze.hitList.designModel": "Design model",
+    "analyze.hitList.placerPrmsd": "PLACER prmsd (\u00c5)",
     "analyze.hitList.identity": "WT Diff (n/len · identity)",
     "analyze.hitList.identityInfo":
       "WT difference is shown as count/length plus WT sequence identity and does not affect ranking/filtering.",
@@ -5131,7 +5138,7 @@ const I18N = {
     "question.noveltyEnabled.label": "WT Diff",
     "question.noveltyEnabled.help": "AF2 선택 서열에 대해 마지막 WT Diff 비교를 실행합니다.",
     "question.af2Provider.label": "구조 예측기",
-    "question.af2Provider.help": "설계를 접을 모델을 고릅니다. ColabFold과 AlphaFold2는 MSA를 사용합니다. ESMFold과 Boltz-2는 서열만으로 접기 때문에 더 빠르고 MSA가 필요 없지만, 점수가 대체로 낮게 나옵니다. 따라서 pLDDT와 RMSD 기준값을 완화하지 않으면 아무것도 통과하지 못할 수 있습니다.",
+    "question.af2Provider.help": "설계를 접을 모델을 고릅니다. ColabFold과 AlphaFold2는 MSA를 사용합니다. ESMFold2와 Boltz-2는 서열만으로 접기 때문에 더 빠르고 MSA가 필요 없지만, 점수가 대체로 낮게 나옵니다. 따라서 pLDDT와 RMSD 기준값을 완화하지 않으면 아무것도 통과하지 못할 수 있습니다.",
     "question.rfd3MaxReturn.label": "RFD3 반환 개수",
     "question.rfd3MaxReturn.help": "보존할 RFD3 백본 디자인 최대 개수입니다.",
     "question.rfd3TargetRmsdCutoff.label": "RFD3 input-backbone RMSD 제한",
@@ -5261,7 +5268,7 @@ const I18N = {
     "choice.novelty.off": "WT Diff 사용 안 함",
     "choice.af2Provider.colabfold": "ColabFold (기본)",
     "choice.af2Provider.af2": "AlphaFold2",
-    "choice.af2Provider.esmfold": "ESMFold (MSA 없이 빠름)",
+    "choice.af2Provider.esmfold": "ESMFold2 (MSA 없이 빠름)",
     "choice.af2Provider.boltz2": "Boltz-2 (MSA 없음)",
     "choice.compareRmsdScope.off": "끄기",
     "choice.compareRmsdScope.input": "입력만",
@@ -5545,6 +5552,8 @@ const I18N = {
     "analyze.hitList.weight.plddt": "pLDDT 가중치",
     "analyze.hitList.weight.rmsd": "RMSD 가중치",
     "analyze.hitList.weight.novelty": "WT Diff 가중치 (비활성)",
+    "analyze.hitList.designModel": "설계 모델",
+    "analyze.hitList.placerPrmsd": "PLACER prmsd (\u00c5)",
     "analyze.hitList.identity": "WT 차이 (개수/길이 · 상동성)",
     "analyze.hitList.identityInfo": "WT 대비 차이(개수/길이)와 WT 서열 상동성 %를 함께 표시하며 랭킹/필터에는 반영되지 않습니다.",
     "analyze.hitList.refresh": "새로고침",
@@ -5692,7 +5701,7 @@ function af2ProviderName(provider = activeAf2Provider(), lang = state.lang) {
   const parsed = parseAf2Provider(provider);
   if (parsed === "af2") return "AlphaFold2";
   if (parsed === "colabfold") return "ColabFold";
-  if (parsed === "esmfold") return "ESMFold";
+  if (parsed === "esmfold") return "ESMFold2";
   if (parsed === "boltz2") return "Boltz-2";
   return "AF2";
 }
@@ -28948,6 +28957,8 @@ function renderHitList() {
   const shown = filtered.slice(0, limit);
   const selectedRows = pruneHitListSelection(rows);
   const showRelax = hitListRelaxColumnEnabled(shown, state.hitListResult);
+  const showDesignModel = hitListDesignModelColumnEnabled(shown);
+  const showPlacer = hitListPlacerColumnEnabled(shown);
   const showSurrogate = hasSurrogateTriageResult(state.hitListResult) || shown.some((row) => row?.surrogate_role);
   renderSurrogateTriageSummary(state.hitListResult);
   if (el.hitListSummary) {
@@ -29000,12 +29011,14 @@ function renderHitList() {
               )}</td>`
             : ""
         }
+        ${showDesignModel ? `<td>${escapeHtml(designModelLabel(row.design_model, row))}</td>` : ""}
         <td class="num">${escapeHtml(formatConservationTierValue(row.tier))}</td>
         <td class="num">${escapeHtml(formatMetricValue(row.score, 1, false))}</td>
         <td class="num">${escapeHtml(formatMetricValue(row.soluprot, 3, false))}</td>
         <td class="num">${escapeHtml(formatMetricValue(row.plddt, PLDDT_DISPLAY_DIGITS, false))}</td>
         <td class="num">${escapeHtml(formatMetricValue(row.rmsd, RMSD_DISPLAY_DIGITS, false))}</td>
         ${showRelax ? `<td class="num">${escapeHtml(formatMetricValue(row.relax, 3, false))}</td>` : ""}
+        ${showPlacer ? `<td class="num">${escapeHtml(hitListPlacerCell(row))}</td>` : ""}
         <td class="num">${escapeHtml(wtDiffLabel)}</td>
         <td>${escapeHtml(localizedYesNo(Boolean(row.af2_selected)))}</td>
         <td class="actions" style="white-space: nowrap;">
@@ -29041,6 +29054,7 @@ function renderHitList() {
           <th class="num">#</th>
           <th data-sort="seq_id" class="${sortClass("seq_id")}">seq_id</th>
           <th data-sort="source" class="${sortClass("source")}">source</th>
+          ${showDesignModel ? `<th data-sort="design_model" class="${sortClass("design_model")}">${escapeHtml(t("analyze.hitList.designModel"))}</th>` : ""}
           ${showSurrogate ? `<th data-sort="surrogate_role" class="${sortClass("surrogate_role")}">Surrogate</th>` : ""}
           ${showSurrogate ? `<th class="num ${sortClass("surrogate_rank")}" data-sort="surrogate_rank">Model rank</th>` : ""}
           <th class="num ${sortClass("tier")}" data-sort="tier">tier</th>
@@ -29049,6 +29063,7 @@ function renderHitList() {
           <th class="num ${sortClass("plddt")}" data-sort="plddt">pLDDT</th>
           <th class="num ${sortClass("rmsd")}" data-sort="rmsd">RMSD</th>
           ${showRelax ? `<th class="num ${sortClass("relax")}" data-sort="relax">Relax/res</th>` : ""}
+          ${showPlacer ? `<th class="num ${sortClass("placer_prmsd")}" data-sort="placer_prmsd">${escapeHtml(t("analyze.hitList.placerPrmsd"))}</th>` : ""}
           <th class="num">${escapeHtml(t("analyze.hitList.identity"))}</th>
           <th>${escapeHtml(af2ProviderSelectedLabel(currentRunAf2Provider()))}</th>
           <th>Actions</th>

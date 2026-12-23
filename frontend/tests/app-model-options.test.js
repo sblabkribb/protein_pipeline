@@ -195,3 +195,32 @@ test("every structure predictor the server accepts is offered in the UI", () => 
   assert.match(source, /raw === "esmfold" \|\| raw === "esm" \|\| raw === "esmfold2"/);
   assert.match(source, /raw === "boltz2" \|\| raw === "boltz"/);
 });
+
+test("the results table can show the design model and the PLACER score", () => {
+  // Both were computed and then dropped before the table, so neither showed.
+  assert.match(source, /hitListDesignModelColumnEnabled/);
+  assert.match(source, /hitListPlacerColumnEnabled/);
+  assert.match(source, /data-sort="design_model"/);
+  assert.match(source, /data-sort="placer_prmsd"/);
+  for (const key of ["analyze.hitList.designModel", "analyze.hitList.placerPrmsd"]) {
+    assert.ok(source.includes(`"${key}": "`), `${key} has no label`);
+  }
+  // The predictor on 28162 runs ESMFold2, so that is what the picker says.
+  assert.ok(!/"ESMFold"/.test(source), "the label must name the version the worker runs");
+});
+
+test("a row PLACER never scored shows nothing, not a perfect score", async () => {
+  // Number(null) is 0, which would read as the best possible prmsd.
+  const mod = await import("../lib/compare.js");
+  assert.strictEqual(mod.placerPrmsdValue({ placer_prmsd: null }), null);
+  assert.strictEqual(mod.placerPrmsdValue({}), null);
+  assert.strictEqual(mod.placerPrmsdValue({ placer_prmsd: 1.25 }), 1.25);
+  assert.strictEqual(mod.hitListPlacerCell({ placer_prmsd: null }), "-");
+  assert.strictEqual(mod.hitListPlacerCell({ placer_prmsd: 1.25, placer_pass: true }), "1.25 \u2713");
+  assert.strictEqual(mod.hitListPlacerCell({ placer_prmsd: 4.5, placer_pass: false }), "4.50 \u2717");
+  assert.strictEqual(mod.hitListPlacerColumnEnabled([{ placer_prmsd: null }]), false);
+  assert.strictEqual(mod.hitListPlacerColumnEnabled([{ placer_prmsd: 2 }]), true);
+  // The wild type is a reference, not a design.
+  assert.strictEqual(mod.designModelLabel("proteinmpnn", { source: "wt" }), "-");
+  assert.strictEqual(mod.designModelLabel("ligandmpnn", { source: "bioemu" }), "LigandMPNN");
+});

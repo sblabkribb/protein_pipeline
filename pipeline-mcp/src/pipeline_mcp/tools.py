@@ -717,7 +717,7 @@ def _af2_provider_label(provider: str) -> str:
     return {
         "colabfold": "ColabFold",
         "af2": "AlphaFold2",
-        "esmfold": "ESMFold",
+        "esmfold": "ESMFold2",
         "boltz2": "Boltz-2",
     }.get(provider, "AlphaFold2")
 
@@ -6724,6 +6724,30 @@ def _build_hit_list_rows(
         visible_seq_sources = _visible_sample_sources(samples, hide_target=hide_target)
         use_visible_filter = bool(samples)
 
+        # PLACER scores the designs a run selected, and writes one file per
+        # tier under the run's own placer/ directory. The file is named after
+        # the tier as the request gave it ("0.5"), not after the tier folder
+        # ("50"), so both spellings are tried.
+        placer_prmsd: dict[str, float] = {}
+        placer_pass: dict[str, bool] = {}
+        for placer_name in (f"tier_{raw_tier}.json", f"tier_{tier_num}.json", f"tier_{tier_key}.json"):
+            placer_payload = _load_json_file(run_root / "placer" / placer_name)
+            if not isinstance(placer_payload, dict):
+                continue
+            for candidate in placer_payload.get("candidates") or []:
+                if not isinstance(candidate, dict):
+                    continue
+                cand_id = str(candidate.get("id") or "").strip()
+                cand_summary = candidate.get("summary")
+                if not cand_id or not isinstance(cand_summary, dict):
+                    continue
+                best = cand_summary.get("prmsd_best")
+                if isinstance(best, (int, float)):
+                    placer_prmsd[cand_id] = float(best)
+                if isinstance(cand_summary.get("trustworthy"), bool):
+                    placer_pass[cand_id] = bool(cand_summary["trustworthy"])
+            break
+
         sol_scores: dict[str, float] = {}
         passed_ids: set[str] = set()
         sol = _load_json_file(tier_dir / "soluprot.json")
@@ -6902,6 +6926,15 @@ def _build_hit_list_rows(
                     "seq_id": seq_id,
                     "tier": tier_num,
                     "source": source,
+                    # Which model wrote this sequence. LigandMPNN marks its
+                    # own designs; everything else came from ProteinMPNN.
+                    "design_model": (
+                        "ligandmpnn"
+                        if str(meta.get("design_source") or "").strip().lower() == "ligandmpnn"
+                        else "proteinmpnn"
+                    ),
+                    "placer_prmsd": placer_prmsd.get(seq_id),
+                    "placer_pass": placer_pass.get(seq_id),
                     "sequence": sequence,
                     "soluprot": soluprot,
                     "plddt": plddt,
