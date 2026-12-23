@@ -3359,6 +3359,8 @@ const I18N = {
     "question.noveltyEnabled.label": "WT Diff",
     "question.noveltyEnabled.help": "Run the final WT Diff comparison for AF2-selected sequences.",
     "question.af2Provider.label": "Structure Predictor",
+    "question.boltzLigandSmiles.label": "Boltz-2 ligand (SMILES)",
+    "question.boltzLigandSmiles.help": "Leave empty to fold the protein alone. With a SMILES string, Boltz-2 co-folds that molecule beside each design and returns it as a chain of its own. It takes SMILES only: a PDB chemical component code such as BTN is refused, so look the code up and paste its SMILES.",
     "question.af2Provider.help": "Which model folds the designs. ColabFold and AlphaFold2 use an MSA. ESMFold2 and Boltz-2 fold from the sequence alone: they finish sooner and need no MSA, but they usually score lower, so the pLDDT and RMSD cutoffs may let nothing through unless you loosen them.",
     "question.rfd3MaxReturn.label": "RFD3 Return Count",
     "question.rfd3MaxReturn.help": "Maximum number of RFD3 backbone designs to keep.",
@@ -5138,6 +5140,8 @@ const I18N = {
     "question.noveltyEnabled.label": "WT Diff",
     "question.noveltyEnabled.help": "AF2 선택 서열에 대해 마지막 WT Diff 비교를 실행합니다.",
     "question.af2Provider.label": "구조 예측기",
+    "question.boltzLigandSmiles.label": "Boltz-2 리간드 (SMILES)",
+    "question.boltzLigandSmiles.help": "비워 두면 단백질만 접습니다. SMILES를 넣으면 Boltz-2가 그 분자를 설계마다 함께 접어 별도 사슬로 돌려줍니다. SMILES만 받습니다. BTN 같은 PDB 화합물 코드는 거부하므로, 코드를 찾아 SMILES로 바꿔 넣어 주세요.",
     "question.af2Provider.help": "설계를 접을 모델을 고릅니다. ColabFold과 AlphaFold2는 MSA를 사용합니다. ESMFold2와 Boltz-2는 서열만으로 접기 때문에 더 빠르고 MSA가 필요 없지만, 점수가 대체로 낮게 나옵니다. 따라서 pLDDT와 RMSD 기준값을 완화하지 않으면 아무것도 통과하지 못할 수 있습니다.",
     "question.rfd3MaxReturn.label": "RFD3 반환 개수",
     "question.rfd3MaxReturn.help": "보존할 RFD3 백본 디자인 최대 개수입니다.",
@@ -6127,6 +6131,7 @@ const SETUP_WORKFLOW_QUESTION_IDS = new Set([
   "relax_enabled",
   "placer_validate",
   "af2_provider",
+  "boltz_ligand_smiles",
   "surrogate_triage_enabled",
   "surrogate_triage_scope",
 ]);
@@ -9768,6 +9773,11 @@ const QUESTION_PRESETS = {
     labelKey: "question.af2Provider.label",
     questionKey: "question.af2Provider.help",
     default: "colabfold",
+  },
+  boltz_ligand_smiles: {
+    labelKey: "question.boltzLigandSmiles.label",
+    questionKey: "question.boltzLigandSmiles.help",
+    default: "",
   },
   rfd3_max_return_designs: {
     labelKey: "question.rfd3MaxReturn.label",
@@ -14390,6 +14400,13 @@ function buildManualPlan(mode) {
         default: "colabfold",
       },
       {
+        id: "boltz_ligand_smiles",
+        labelKey: "question.boltzLigandSmiles.label",
+        questionKey: "question.boltzLigandSmiles.help",
+        required: false,
+        default: "",
+      },
+      {
         id: "num_seq_per_tier",
         labelKey: "question.numSeqPerTier.label",
         questionKey: "question.numSeqPerTier.help",
@@ -14843,6 +14860,13 @@ function buildManualPlan(mode) {
         questionKey: "question.af2Provider.help",
         required: false,
         default: "colabfold",
+      },
+      {
+        id: "boltz_ligand_smiles",
+        labelKey: "question.boltzLigandSmiles.label",
+        questionKey: "question.boltzLigandSmiles.help",
+        required: false,
+        default: "",
       }
     );
   }
@@ -16565,6 +16589,10 @@ function questionVisibleForCurrentState(question, normalizedQuestions = []) {
       state.answers.placer_validate === true
     );
   }
+  if (id === "boltz_ligand_smiles") {
+    // Only Boltz-2 co-folds a ligand; the other predictors ignore it.
+    return normalizeAf2Provider(state.answers.af2_provider) === "boltz2";
+  }
   return true;
 }
 
@@ -17060,6 +17088,10 @@ function buildWorkflowDesignerCard({
   }
   if (nodes.includes("af2")) {
     appendWorkflowNumberSetting("af2_max_candidates_per_tier", 0, { min: 0, step: 1 });
+    // Only Boltz-2 can co-fold a ligand, so the field is offered only for it.
+    if (normalizeAf2Provider(state.answers.af2_provider) === "boltz2") {
+      appendWorkflowTextSetting("boltz_ligand_smiles", "");
+    }
     appendWorkflowToggleSetting("surrogate_triage_enabled", false);
     if (state.answers.surrogate_triage_enabled === true) {
       applySurrogateBudgetDefaultsToAnswers(state.answers);

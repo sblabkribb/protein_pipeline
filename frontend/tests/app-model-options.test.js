@@ -224,3 +224,14 @@ test("a row PLACER never scored shows nothing, not a perfect score", async () =>
   assert.strictEqual(mod.designModelLabel("proteinmpnn", { source: "wt" }), "-");
   assert.strictEqual(mod.designModelLabel("ligandmpnn", { source: "bioemu" }), "LigandMPNN");
 });
+
+test("the Boltz-2 ligand field is offered, and only for Boltz-2", () => {
+  // The worker takes SMILES; a PDB chemical code is refused rather than
+  // dropped, so a run never looks like it folded a ligand when it did not.
+  assert.ok(source.includes('id: "boltz_ligand_smiles"'));
+  assert.ok(source.includes('"question.boltzLigandSmiles.label": "Boltz-2 리간드 (SMILES)"'));
+  assert.ok(source.includes('if (id === "boltz_ligand_smiles") {'));
+  assert.ok(
+    source.includes('return normalizeAf2Provider(state.answers.af2_provider) === "boltz2";')
+  );
+});

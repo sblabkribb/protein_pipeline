@@ -150,6 +150,7 @@ _PROMPT_ALLOWED_KEYS = (
         "af2_max_template_date",
         "af2_extra_flags",
         "af2_provider",
+        "boltz_ligand_smiles",
         "surrogate_triage_model",
         "mmseqs_target_db",
         "novelty_target_db",

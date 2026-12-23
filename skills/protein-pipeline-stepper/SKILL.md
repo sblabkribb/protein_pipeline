@@ -227,6 +227,7 @@ Run one model on its own (no full pipeline) when you only need a single computat
 | SoluProt | `pipeline.run` with `stop_after="soluprot"` and `target_pdb` (or `target_fasta` + AF2 configured) |
 | ColabFold / AlphaFold2 | `pipeline.run_af2` or `pipeline.af2_predict` (standalone), **or** `pipeline.run` with `stop_after="af2"` |
 | ESMFold2 / Boltz-2 | `pipeline.run` with `stop_after="af2"` and `af2_provider="esmfold"` or `"boltz2"`. Both fold from the sequence alone (the ESMFold worker runs ESMFold2.1), so they take no MSA, no template date and no AlphaFold preset; those arguments are ignored. They finish sooner but score lower, so the default `af2_cutoff` (pLDDT) and `af2_rmsd_cutoff` may select nothing — loosen them when a run comes back with no selection. Asking for one that has no provider fails by name; it does not fall back to AlphaFold. |
+| Boltz-2 with a ligand | Add boltz_ligand_smiles to the same run: Boltz-2 co-folds that molecule beside each design and returns it as a chain of its own. It takes SMILES only. A PDB chemical component code such as "BTN" is refused, because the worker would ignore it and hand back a protein-only structure that reads as a successful ligand run. |
 | DiffDock | `pipeline.diffdock` or `pipeline.run_diffdock` (standalone) |
 | PLACER (ligand placement) | `pipeline.placer` (standalone), or `placer_validate=true` on `pipeline.run` to score the designs a run selects. Either way it scores a ligand that is **already in the structure** — it is not a `stop_after` stage |
 

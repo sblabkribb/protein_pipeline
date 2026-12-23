@@ -188,6 +188,8 @@ class PipelineRequest:
     # Each candidate costs a PLACER call, so the default scores a handful rather
     # than every selected design. 0 means no limit.
     placer_max_candidates: int = 10
+    # SMILES of a molecule for Boltz-2 to co-fold with the designs.
+    boltz_ligand_smiles: str = ""
 
     msa_min_coverage: float = 0.0
     msa_min_identity: float = 0.0

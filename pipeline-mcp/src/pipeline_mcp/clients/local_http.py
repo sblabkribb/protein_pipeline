@@ -629,12 +629,19 @@ class LocalHTTPBoltz2Client:
     structure, so this client submits a job per sequence and gathers them
     under the ids the pipeline uses. Chains of one complex are joined with
     ':', which is what the worker expects.
+
+    With ligand_smiles set, the worker co-folds that molecule alongside the
+    protein and returns it as a chain of its own. The worker takes exactly
+    one SMILES string: a list, or a PDB chemical component code such as
+    "BTN", is ignored and the ligand silently goes missing, so the caller
+    must hand over SMILES.
     """
 
     base_url: str
     token: str | None = None
     timeout_s: float = 21600.0
     endpoint_id: str | None = None
+    ligand_smiles: str = ""
 
     def predict(
         self,
@@ -652,6 +659,9 @@ class LocalHTTPBoltz2Client:
         runner = LocalHttpRunClient(self.base_url, self.token, self.timeout_s)
         for seq in sequences:
             payload: dict[str, Any] = {"sequence": str(seq.sequence or "").strip()}
+            ligand = str(self.ligand_smiles or "").strip()
+            if ligand:
+                payload["ligand_smiles"] = ligand
             if extra_flags:
                 payload["extra_flags"] = str(extra_flags)
             output = runner.run(payload)

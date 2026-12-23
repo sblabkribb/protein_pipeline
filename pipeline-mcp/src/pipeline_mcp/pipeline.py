@@ -7,6 +7,7 @@ from concurrent.futures import as_completed
 from dataclasses import MISSING
 from dataclasses import asdict
 from dataclasses import dataclass
+from dataclasses import replace as dataclass_replace
 from dataclasses import fields
 from dataclasses import replace
 import base64
@@ -4237,6 +4238,14 @@ class PipelineRunner:
             _AF2_PROVIDER_ESMFOLD: self.esmfold,
             _AF2_PROVIDER_BOLTZ2: self.boltz2,
         }.get(af2_provider, self.af2)
+        boltz_ligand = str(getattr(request, "boltz_ligand_smiles", "") or "").strip()
+        if af2_provider == _AF2_PROVIDER_BOLTZ2 and boltz_ligand and af2_client is not None:
+            # The ligand belongs to this run, not to the shared client, so the
+            # client is copied rather than mutated.
+            try:
+                af2_client = dataclass_replace(af2_client, ligand_smiles=boltz_ligand)
+            except Exception as exc:
+                errors.append(f"Boltz-2 ligand was not applied: {exc}")
         if (
             af2_client is None
             and af2_provider == _AF2_PROVIDER_COLABFOLD

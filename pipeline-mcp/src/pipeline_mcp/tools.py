@@ -605,6 +605,27 @@ def _as_float(value: object | None, default: float) -> float:
     return default
 
 
+def _as_boltz_ligand_smiles(value: object | None) -> str:
+    """A single SMILES string, or nothing.
+
+    The worker takes one SMILES and ignores anything else, so a PDB chemical
+    component code is refused here rather than silently dropping the ligand
+    and returning a protein-only structure that looks like a success.
+    """
+
+    raw = str(value or "").strip()
+    if not raw:
+        return ""
+    if any(ch.isspace() for ch in raw):
+        raise ValueError("boltz_ligand_smiles must be a single SMILES string")
+    if len(raw) <= 3 and raw.replace("_", "").isalnum() and raw.upper() == raw:
+        raise ValueError(
+            f"boltz_ligand_smiles takes SMILES, not a PDB chemical component code "
+            f"like {raw!r}; look the code up and pass its SMILES instead"
+        )
+    return raw
+
+
 def _as_af2_provider(value: object | None, default: str = "colabfold") -> str:
     raw = str(value or "").strip().lower().replace("-", "").replace("_", "")
     if not raw:
@@ -8019,6 +8040,7 @@ def pipeline_request_from_args(
     ligand_atom_chains = _as_list_of_str(args.get("ligand_atom_chains"))
     af2_sequence_ids = _as_list_of_str(args.get("af2_sequence_ids"))
     af2_provider = _as_af2_provider(args.get("af2_provider"), "colabfold")
+    boltz_ligand_smiles = _as_boltz_ligand_smiles(args.get("boltz_ligand_smiles"))
     surface_only = _as_bool(args.get("surface_only"), False)
     ligand_mask_use_original_target = _as_bool(
         args.get("ligand_mask_use_original_target"), True
@@ -8201,6 +8223,7 @@ def pipeline_request_from_args(
             args.get("af2_extra_flags"), field="af2_extra_flags"
         ),
         af2_provider=af2_provider,
+        boltz_ligand_smiles=boltz_ligand_smiles,
         af2_plddt_cutoff=_as_float(args.get("af2_plddt_cutoff"), 85.0),
         af2_rmsd_cutoff=_as_float(args.get("af2_rmsd_cutoff"), 2.0),
         af2_max_candidates_per_tier=max(0, int(af2_max_candidates_per_tier)),
@@ -8449,6 +8472,13 @@ def _pipeline_run_schema() -> dict[str, Any]:
             "af2_max_template_date": {"type": "string"},
             "af2_extra_flags": {"type": "string"},
             "af2_provider": {"type": "string", "enum": ["colabfold", "af2", "esmfold", "boltz2"]},
+                    "boltz_ligand_smiles": {
+                        "type": "string",
+                        "description": (
+                            "SMILES of a molecule for Boltz-2 to co-fold with each design. "
+                            "A PDB chemical component code such as 'BTN' is refused: pass its SMILES."
+                        ),
+                    },
             "af2_plddt_cutoff": {"type": "number"},
             "af2_rmsd_cutoff": {"type": "number"},
             "af2_max_candidates_per_tier": {"type": "integer"},
@@ -8859,6 +8889,13 @@ def tool_definitions() -> list[dict[str, Any]]:
                     "af2_max_template_date": {"type": "string"},
                     "af2_extra_flags": {"type": "string"},
                     "af2_provider": {"type": "string", "enum": ["colabfold", "af2", "esmfold", "boltz2"]},
+                    "boltz_ligand_smiles": {
+                        "type": "string",
+                        "description": (
+                            "SMILES of a molecule for Boltz-2 to co-fold with each design. "
+                            "A PDB chemical component code such as 'BTN' is refused: pass its SMILES."
+                        ),
+                    },
                     "run_id": {"type": "string"},
                     "dry_run": {"type": "boolean"},
                     "evolution_mode": {
@@ -9209,6 +9246,13 @@ def tool_definitions() -> list[dict[str, Any]]:
                     "af2_max_template_date": {"type": "string"},
                     "af2_extra_flags": {"type": "string"},
                     "af2_provider": {"type": "string", "enum": ["colabfold", "af2", "esmfold", "boltz2"]},
+                    "boltz_ligand_smiles": {
+                        "type": "string",
+                        "description": (
+                            "SMILES of a molecule for Boltz-2 to co-fold with each design. "
+                            "A PDB chemical component code such as 'BTN' is refused: pass its SMILES."
+                        ),
+                    },
                     "af2_chain_ids": {"type": "array", "items": {"type": "string"}},
                     "run_id": {"type": "string"},
                     "force": {"type": "boolean"},
