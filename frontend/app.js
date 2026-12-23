@@ -7428,6 +7428,31 @@ function workflowStudioSessionIdForRun(runId) {
   return workflowStudioSessionIdForLinkedRun(workflowStudioSessionsOrdered(), runId);
 }
 
+async function ensureWorkflowPlanLoadedForRun(runId) {
+  // The review gate needs a workflow plan, and a plan is only built when a run
+  // is adopted. Selecting a run in the list adopts it, but a run you just
+  // launched becomes the current run without ever being selected, so its gate
+  // stayed hidden until the page was reloaded and the run was adopted on load.
+  // Adopting it here makes both paths agree.
+  const key = String(runId || "").trim();
+  if (!key) return;
+  if (workflowPlanForRunId(key)) return;
+  if (!state.workflowPlanAdoptionByRunId) state.workflowPlanAdoptionByRunId = {};
+  // One attempt per run: a run with nothing to adopt must not ask the server
+  // again on every poll.
+  if (state.workflowPlanAdoptionByRunId[key]) return;
+  state.workflowPlanAdoptionByRunId[key] = true;
+  try {
+    // activate: false, so adopting never switches the session the user is on.
+    const session = await adoptWorkflowStudioSessionFromRun(key, { activate: false });
+    if (session && String(state.currentRunId || "").trim() === key) {
+      renderWorkflowReviewPanel(state.lastRunStatus);
+    }
+  } catch (_err) {
+    // A run whose request cannot be read simply has no gate.
+  }
+}
+
 async function adoptWorkflowStudioSessionFromRun(runId, { activate = true } = {}) {
   const key = String(runId || "").trim();
   if (!key) return null;
@@ -15942,6 +15967,7 @@ async function pollCurrentRun({ includeArtifacts = "auto" } = {}) {
   }
   if (state.pollCyclePromise) return state.pollCyclePromise;
   state.pollCyclePromise = (async () => {
+    await ensureWorkflowPlanLoadedForRun(runId);
     await pollStatus(runId);
     await updateQueueEta(runId);
     await refreshAgentPanel();
