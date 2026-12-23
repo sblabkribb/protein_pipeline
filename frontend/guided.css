@@ -32,8 +32,8 @@
   --body: #3a3a38;
   --quiet: #686865;
   --rule: #e5e5e3;
-  --action: oklch(51.1% 0.096 186.391);
-  --action-hover: oklch(43.7% 0.078 188.216);
+  --action: var(--brand);
+  --action-hover: var(--brand-hover);
   --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
 
   /* 근거 강도. 본체가 이미 쓰는 값이라 배지의 뜻이 화면 사이에서 갈리지 않는다.

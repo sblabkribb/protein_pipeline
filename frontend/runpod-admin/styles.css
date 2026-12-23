@@ -18,14 +18,14 @@
   --panel-strong: rgba(255, 255, 255, 0.97);
   --ink: #1f1f1e;
   --ink-soft: #4b5b66;
-  --teal: #0b6f6b;
-  --teal-deep: #07515a;
-  --mint: #9ed6dd;
+  --teal: var(--brand);
+  --teal-deep: var(--brand-hover);
+  --mint: var(--brand-light);
   --sun: #f3b74f;
   --coral: #d0634f;
   --stone: #d9e2e8;
   --line: #e5e5e5;
-  --line-strong: rgba(11, 111, 123, 0.22);
+  --line-strong: color-mix(in srgb, var(--brand) 22%, transparent);
   --success: #2f9e44;
   --warn: #c88719;
   --danger: #c44536;
@@ -61,7 +61,7 @@ body {
 }
 
 .ambient-a {
-  background: radial-gradient(circle at 12% 14%, rgba(158, 214, 221, 0.55), transparent 30%);
+  background: radial-gradient(circle at 12% 14%, color-mix(in srgb, var(--brand-light) 55%, transparent), transparent 30%);
 }
 
 .ambient-b {
@@ -71,8 +71,8 @@ body {
 .mesh {
   opacity: 0.35;
   background-image:
-    linear-gradient(to right, rgba(11, 111, 123, 0.06) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(11, 111, 123, 0.06) 1px, transparent 1px);
+    linear-gradient(to right, color-mix(in srgb, var(--brand) 6%, transparent) 1px, transparent 1px),
+    linear-gradient(to bottom, color-mix(in srgb, var(--brand) 6%, transparent) 1px, transparent 1px);
   background-size: 72px 72px;
 }
 
@@ -192,7 +192,7 @@ h1 {
   padding: 0;
   overflow: hidden;
   border-radius: 12px;
-  border: 1px solid rgba(11, 111, 123, 0.1);
+  border: 1px solid color-mix(in srgb, var(--brand) 10%, transparent);
   background: rgba(255, 255, 255, 0.72);
 }
 
@@ -219,7 +219,7 @@ h1 {
   padding: 18px;
   border-radius: 12px;
   background: linear-gradient(180deg, rgba(255, 255, 255, 0.96), rgba(244, 249, 251, 0.98));
-  border: 1px solid rgba(11, 111, 123, 0.1);
+  border: 1px solid color-mix(in srgb, var(--brand) 10%, transparent);
 }
 
 .summary-card::before,
@@ -299,7 +299,7 @@ h1 {
   padding: 16px;
   border-radius: 12px;
   background: linear-gradient(180deg, rgba(252, 254, 255, 0.96), rgba(243, 249, 251, 0.98));
-  border: 1px solid rgba(11, 111, 123, 0.12);
+  border: 1px solid color-mix(in srgb, var(--brand) 12%, transparent);
   min-height: 132px;
 }
 
@@ -378,7 +378,7 @@ h1 {
   overflow-wrap: anywhere;
   padding: 10px 12px;
   border-radius: 12px;
-  background: rgba(11, 111, 123, 0.06);
+  background: color-mix(in srgb, var(--brand) 6%, transparent);
   color: var(--ink);
 }
 
@@ -402,7 +402,7 @@ h1 {
   padding: 18px;
   border-radius: 12px;
   background: linear-gradient(180deg, rgba(255, 255, 255, 0.98), rgba(244, 249, 251, 0.97));
-  border: 1px solid rgba(11, 111, 123, 0.12);
+  border: 1px solid color-mix(in srgb, var(--brand) 12%, transparent);
 }
 
 .mini-chart-grid {
@@ -421,7 +421,7 @@ h1 {
   border-radius: 12px;
   color: var(--ink);
   background: linear-gradient(180deg, rgba(255, 255, 255, 0.99), rgba(241, 248, 250, 0.96));
-  border: 1px solid rgba(11, 111, 123, 0.12);
+  border: 1px solid color-mix(in srgb, var(--brand) 12%, transparent);
 }
 
 .mini-chart-card.active {
@@ -466,8 +466,8 @@ h1 {
   gap: 4px;
   padding: 10px;
   border-radius: 12px;
-  background: rgba(11, 111, 123, 0.05);
-  border: 1px solid rgba(11, 111, 123, 0.08);
+  background: color-mix(in srgb, var(--brand) 5%, transparent);
+  border: 1px solid color-mix(in srgb, var(--brand) 8%, transparent);
   font-size: 13px;
 }
 
@@ -504,8 +504,8 @@ h1 {
   align-items: center;
   padding: 8px 10px;
   border-radius: 12px;
-  border: 1px solid rgba(11, 111, 123, 0.08);
-  background: rgba(11, 111, 123, 0.03);
+  border: 1px solid color-mix(in srgb, var(--brand) 8%, transparent);
+  background: color-mix(in srgb, var(--brand) 3%, transparent);
 }
 
 .mini-chart {
@@ -528,7 +528,7 @@ h1 {
   padding: 18px;
   border-radius: 12px;
   background: linear-gradient(180deg, rgba(255, 255, 255, 0.98), rgba(244, 249, 251, 0.96));
-  border: 1px solid rgba(11, 111, 123, 0.12);
+  border: 1px solid color-mix(in srgb, var(--brand) 12%, transparent);
 }
 
 .usage-card-head,
@@ -567,8 +567,8 @@ h1 {
 .usage-chart-shell {
   padding: 10px;
   border-radius: 12px;
-  border: 1px solid rgba(11, 111, 123, 0.08);
-  background: rgba(11, 111, 123, 0.03);
+  border: 1px solid color-mix(in srgb, var(--brand) 8%, transparent);
+  background: color-mix(in srgb, var(--brand) 3%, transparent);
 }
 
 .usage-chart {
@@ -578,7 +578,7 @@ h1 {
 }
 
 .usage-chart-grid line {
-  stroke: rgba(11, 111, 123, 0.12);
+  stroke: color-mix(in srgb, var(--brand) 12%, transparent);
   stroke-dasharray: 4 6;
 }
 
@@ -606,7 +606,7 @@ h1 {
   gap: 8px;
   padding: 6px 10px;
   border-radius: 999px;
-  background: rgba(11, 111, 123, 0.06);
+  background: color-mix(in srgb, var(--brand) 6%, transparent);
 }
 
 .usage-legend-swatch {
@@ -628,8 +628,8 @@ h1 {
   gap: 10px;
   padding: 12px 14px;
   border-radius: 12px;
-  background: rgba(11, 111, 123, 0.04);
-  border: 1px solid rgba(11, 111, 123, 0.08);
+  background: color-mix(in srgb, var(--brand) 4%, transparent);
+  border: 1px solid color-mix(in srgb, var(--brand) 8%, transparent);
 }
 
 .chart-stat-head {
@@ -655,7 +655,7 @@ h1 {
   padding: 8px 10px;
   border-radius: 12px;
   background: rgba(255, 255, 255, 0.72);
-  border: 1px solid rgba(11, 111, 123, 0.08);
+  border: 1px solid color-mix(in srgb, var(--brand) 8%, transparent);
 }
 
 .chart-stat-values small {
@@ -686,7 +686,7 @@ h1 {
   padding: 18px;
   border-radius: 12px;
   color: var(--ink-soft);
-  background: rgba(11, 111, 123, 0.04);
+  background: color-mix(in srgb, var(--brand) 4%, transparent);
 }
 
 .selection-empty,
@@ -698,7 +698,7 @@ h1 {
   padding: 18px;
   border-radius: 12px;
   background: linear-gradient(140deg, rgba(255, 255, 255, 0.98), rgba(238, 247, 250, 0.95));
-  border: 1px solid rgba(11, 111, 123, 0.12);
+  border: 1px solid color-mix(in srgb, var(--brand) 12%, transparent);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.65);
 }
 
@@ -730,8 +730,8 @@ h1 {
 .detail-hero-kpis article {
   padding: 14px;
   border-radius: 12px;
-  background: rgba(11, 111, 123, 0.05);
-  border: 1px solid rgba(11, 111, 123, 0.1);
+  background: color-mix(in srgb, var(--brand) 5%, transparent);
+  border: 1px solid color-mix(in srgb, var(--brand) 10%, transparent);
 }
 
 .selection-kpis span,
@@ -762,7 +762,7 @@ h1 {
   flex-direction: column;
   gap: 14px;
   padding-top: 8px;
-  border-top: 1px solid rgba(11, 111, 123, 0.1);
+  border-top: 1px solid color-mix(in srgb, var(--brand) 10%, transparent);
 }
 
 .endpoint-stage-filters {
@@ -795,7 +795,7 @@ h1 {
   text-align: left;
   padding: 16px;
   background: linear-gradient(180deg, rgba(255, 255, 255, 0.98), rgba(243, 249, 251, 0.97));
-  border: 1px solid rgba(11, 111, 123, 0.1);
+  border: 1px solid color-mix(in srgb, var(--brand) 10%, transparent);
   border-radius: 12px;
   color: var(--ink);
   cursor: pointer;
@@ -804,7 +804,7 @@ h1 {
 
 .endpoint-card:hover {
   transform: translateY(-1px);
-  border-color: rgba(11, 111, 123, 0.28);
+  border-color: color-mix(in srgb, var(--brand) 28%, transparent);
 }
 
 .endpoint-card-head {
@@ -825,7 +825,7 @@ h1 {
 .endpoint-card-state {
   border-radius: 999px;
   padding: 6px 10px;
-  background: rgba(11, 111, 123, 0.07);
+  background: color-mix(in srgb, var(--brand) 7%, transparent);
   color: var(--teal-deep);
   font-size: 12px;
 }
@@ -849,8 +849,8 @@ h1 {
   gap: 4px;
   padding: 10px;
   border-radius: 12px;
-  background: rgba(11, 111, 123, 0.05);
-  border: 1px solid rgba(11, 111, 123, 0.08);
+  background: color-mix(in srgb, var(--brand) 5%, transparent);
+  border: 1px solid color-mix(in srgb, var(--brand) 8%, transparent);
   font-size: 13px;
 }
 
@@ -904,7 +904,7 @@ h1 {
   padding: 15px;
   border-radius: 12px;
   background: linear-gradient(180deg, rgba(255, 255, 255, 0.98), rgba(245, 249, 251, 0.96));
-  border: 1px solid rgba(11, 111, 123, 0.1);
+  border: 1px solid color-mix(in srgb, var(--brand) 10%, transparent);
   overflow: hidden;
 }
 
@@ -927,7 +927,7 @@ h1 {
   padding: 18px;
   border-radius: 12px;
   background: linear-gradient(180deg, rgba(255, 255, 255, 0.98), rgba(244, 249, 251, 0.97));
-  border: 1px solid rgba(11, 111, 123, 0.1);
+  border: 1px solid color-mix(in srgb, var(--brand) 10%, transparent);
 }
 
 .config-grid {
@@ -967,7 +967,7 @@ select {
 input:focus-visible,
 select:focus-visible,
 button:focus-visible {
-  outline: 2px solid rgba(11, 111, 123, 0.35);
+  outline: 2px solid color-mix(in srgb, var(--brand) 35%, transparent);
   outline-offset: 2px;
 }
 
@@ -1016,8 +1016,8 @@ button:disabled {
 .toggle-card {
   padding: 12px;
   border-radius: 12px;
-  background: rgba(11, 111, 123, 0.04);
-  border: 1px solid rgba(11, 111, 123, 0.1);
+  background: color-mix(in srgb, var(--brand) 4%, transparent);
+  border: 1px solid color-mix(in srgb, var(--brand) 10%, transparent);
 }
 
 .chip {
@@ -1028,7 +1028,7 @@ button:disabled {
   padding: 6px 10px;
   font-size: 12px;
   color: var(--ink);
-  background: rgba(11, 111, 123, 0.08);
+  background: color-mix(in srgb, var(--brand) 8%, transparent);
 }
 
 .chip.managed {
@@ -1046,13 +1046,13 @@ button:disabled {
   align-items: center;
   border-radius: 999px;
   padding: 6px 10px;
-  background: rgba(11, 111, 123, 0.08);
+  background: color-mix(in srgb, var(--brand) 8%, transparent);
 }
 
 .table-shell {
   overflow: auto;
   border-radius: 12px;
-  border: 1px solid rgba(11, 111, 123, 0.1);
+  border: 1px solid color-mix(in srgb, var(--brand) 10%, transparent);
   background: rgba(255, 255, 255, 0.9);
 }
 
@@ -1064,13 +1064,13 @@ button:disabled {
 .table th,
 .table td {
   padding: 12px 14px;
-  border-bottom: 1px solid rgba(11, 111, 123, 0.08);
+  border-bottom: 1px solid color-mix(in srgb, var(--brand) 8%, transparent);
   text-align: left;
   vertical-align: top;
 }
 
 .table thead {
-  background: rgba(11, 111, 123, 0.05);
+  background: color-mix(in srgb, var(--brand) 5%, transparent);
 }
 
 .table th {
@@ -1103,8 +1103,8 @@ button:disabled {
 }
 
 .banner.info {
-  background: rgba(11, 111, 123, 0.1);
-  border-color: rgba(11, 111, 123, 0.16);
+  background: color-mix(in srgb, var(--brand) 10%, transparent);
+  border-color: color-mix(in srgb, var(--brand) 16%, transparent);
 }
 
 .banner.success {
@@ -1135,7 +1135,7 @@ button:disabled {
   padding: 16px;
   border-radius: 12px;
   background: linear-gradient(180deg, rgba(255, 255, 255, 0.98), rgba(244, 249, 251, 0.97));
-  border: 1px solid rgba(11, 111, 123, 0.1);
+  border: 1px solid color-mix(in srgb, var(--brand) 10%, transparent);
 }
 
 .login-card {
@@ -1167,8 +1167,8 @@ button:disabled {
   margin-left: auto;
   padding: 12px 14px;
   border-radius: 12px;
-  background: rgba(11, 111, 123, 0.06);
-  border: 1px solid rgba(11, 111, 123, 0.08);
+  background: color-mix(in srgb, var(--brand) 6%, transparent);
+  border: 1px solid color-mix(in srgb, var(--brand) 8%, transparent);
   color: var(--teal-deep);
 }
 
@@ -1203,7 +1203,7 @@ button:disabled {
   flex-direction: column;
   gap: 12px;
   padding-top: 6px;
-  border-top: 1px solid rgba(11, 111, 123, 0.1);
+  border-top: 1px solid color-mix(in srgb, var(--brand) 10%, transparent);
 }
 
 .comparison-strip {
@@ -1220,7 +1220,7 @@ button:disabled {
   padding: 10px 12px;
   border-radius: 12px;
   background: rgba(255, 255, 255, 0.94);
-  border: 1px solid rgba(11, 111, 123, 0.1);
+  border: 1px solid color-mix(in srgb, var(--brand) 10%, transparent);
   color: var(--ink);
 }
 
@@ -1267,7 +1267,7 @@ button:disabled {
   padding: 12px 14px;
   border-radius: 12px;
   background: rgba(255, 255, 255, 0.92);
-  border: 1px solid rgba(11, 111, 123, 0.12);
+  border: 1px solid color-mix(in srgb, var(--brand) 12%, transparent);
   color: inherit;
   text-align: left;
 }
@@ -1319,7 +1319,7 @@ button:disabled {
 
 .status-pill.warm {
   color: var(--teal-deep);
-  background: rgba(11, 111, 123, 0.12);
+  background: color-mix(in srgb, var(--brand) 12%, transparent);
 }
 
 .status-pill.idle {
@@ -1343,7 +1343,7 @@ button:disabled {
 
 .selection-chip {
   background: rgba(255, 255, 255, 0.86);
-  border: 1px solid rgba(11, 111, 123, 0.12);
+  border: 1px solid color-mix(in srgb, var(--brand) 12%, transparent);
 }
 
 .selection-chip.active {
@@ -1386,8 +1386,8 @@ button:disabled {
   gap: 8px;
   padding: 12px;
   border-radius: 12px;
-  background: rgba(11, 111, 123, 0.04);
-  border: 1px solid rgba(11, 111, 123, 0.08);
+  background: color-mix(in srgb, var(--brand) 4%, transparent);
+  border: 1px solid color-mix(in srgb, var(--brand) 8%, transparent);
 }
 
 .monitor-chart-head {

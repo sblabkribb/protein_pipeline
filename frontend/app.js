@@ -5720,6 +5720,8 @@ function labelFromMap(value, map) {
   return String(value);
 }
 
+// Canvas and exported SVG cannot read CSS variables, so resolve the colour once.
+const BRAND_COLOR = getComputedStyle(document.documentElement).getPropertyValue("--brand").trim() || "#6a3fa0";
 const TAB_KEY = "kbf.activeTab";
 const TAB_OPTIONS = ["home", "fast", "advanced", "evolution", "studio", "monitor", "cath", "rounds", "analyze", "mcp"];
 // Shown to administrators only; the server refuses the same features to others.
@@ -25471,7 +25473,7 @@ function applyComparisonStyles(panes, compareMode, structureDiff, seqDiff, selec
     if (Number.isFinite(resi)) {
       const selector = chain === "_" || chain === "" ? { resi } : { chain, resi };
       panes.forEach((pane) => {
-        pane.viewer.setStyle(selector, { cartoon: { color: "#0b6f7b" }, stick: { radius: 0.24, color: "#0b6f7b" } });
+        pane.viewer.setStyle(selector, { cartoon: { color: BRAND_COLOR }, stick: { radius: 0.24, color: BRAND_COLOR } });
       });
     }
   }
@@ -27901,8 +27903,8 @@ function svgSafe(text) {
   return escapeHtml(String(text || ""));
 }
 
-function varColorTeal() {
-  return "#0f7a77";
+function chartAccentColor() {
+  return BRAND_COLOR;
 }
 
 function chartTickText(value, digits = 1) {
@@ -28036,7 +28038,7 @@ function buildMetricScatter(
       const strokeWidth = p.sourceKey === "wt" ? 1.3 : 0.5;
       const isSelected = state.hitListSelectedSeqId && String(p.seqId) === String(state.hitListSelectedSeqId);
       const sRadius = isSelected ? radius * 1.5 : radius;
-      const sStroke = isSelected ? varColorTeal() : stroke;
+      const sStroke = isSelected ? chartAccentColor() : stroke;
       const sStrokeWidth = isSelected ? strokeWidth + 1.5 : strokeWidth;
 
       return `<circle class="chart-point" data-seq-id="${escapeHtml(p.seqId)}" cx="${cx}" cy="${cy}" r="${sRadius}" fill="${fill}" fill-opacity="0.86" stroke="${sStroke}" stroke-width="${sStrokeWidth}" style="cursor: pointer;"><title>${svgSafe(
@@ -28199,7 +28201,7 @@ function buildScoreHistogram(rows) {
       const label = `${chartTickText(binStart, 1)}-${chartTickText(binEnd, 1)}: ${count}`;
       return `<rect x="${x.toFixed(2)}" y="${y.toFixed(2)}" width="${Math.max(barW - 3, 1).toFixed(
         2
-      )}" height="${Math.max(h, 0).toFixed(2)}" fill="#0f6b6f" fill-opacity="0.8"><title>${svgSafe(
+      )}" height="${Math.max(h, 0).toFixed(2)}" fill="${BRAND_COLOR}" fill-opacity="0.8"><title>${svgSafe(
         label
       )}</title></rect>`;
     })
@@ -28291,7 +28293,7 @@ function buildTierPassRateChart(rows) {
       return `
         <rect x="${x.toFixed(2)}" y="${y.toFixed(2)}" width="${Math.max(barW - 16, 8).toFixed(
           2
-        )}" height="${Math.max(h, 0).toFixed(2)}" fill="#0f6b6f" fill-opacity="0.82"><title>${svgSafe(
+        )}" height="${Math.max(h, 0).toFixed(2)}" fill="${BRAND_COLOR}" fill-opacity="0.82"><title>${svgSafe(
         label
       )}</title></rect>
         <text x="${(x + Math.max(barW - 16, 8) / 2).toFixed(2)}" y="${(top + plotH + 18).toFixed(

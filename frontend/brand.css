@@ -1,0 +1,7 @@
+/* The Biofoundry theme colour. Every page takes its accent from here. */
+:root {
+  --brand: #6a3fa0;
+  --brand-hover: #52307f;
+  --brand-light: #d9caec;
+  --brand-wash: #f3f0f8;
+}

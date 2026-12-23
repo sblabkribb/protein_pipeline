@@ -1,12 +1,12 @@
-/* Application shell: fixed dark navigation, flat white work area.
+/* Application shell: fixed light navigation, flat white work area.
    Loaded after styles.css. Layout of individual tabs stays in styles.css; this
    file owns the frame around them, the sign-in screen and shared controls. */
 
 :root {
   --nav-width: 264px;
-  --nav-bg: #1f1f1e;
-  --nav-text: #c9c9c7;
-  --nav-quiet: #92928f;
+  --nav-bg: #f6f6f7;
+  --nav-text: #3a3a38;
+  --nav-quiet: #686865;
   --line: #e5e5e3;
   --line-strong: #d3d3d0;
   --hover: #f4f4f2;
@@ -15,8 +15,8 @@
   --text-muted: #686865;
   --surface-muted: #f7f7f5;
   --bg-deep: #ffffff;
-  --art-bg: #eef3f1;
-  --art-main: #0f766e;
+  --art-bg: var(--brand-wash);
+  --art-main: var(--brand);
 }
 
 body {
@@ -71,13 +71,14 @@ label:has(> input[type="radio"]) {
   gap: 18px;
   padding: 20px 12px 14px;
   border: 0;
+  border-right: 1px solid var(--line);
   border-radius: 0;
   background: var(--nav-bg);
   color: var(--nav-text);
   backdrop-filter: none;
   overflow-y: auto;
   scrollbar-width: thin;
-  scrollbar-color: #4a4a48 transparent;
+  scrollbar-color: #c9c9c6 transparent;
 }
 
 .app-sidebar::before {
@@ -90,7 +91,7 @@ label:has(> input[type="radio"]) {
 }
 
 .app-sidebar-title {
-  color: #fff;
+  color: var(--text-strong);
   font-size: 20px;
   font-weight: 700;
   letter-spacing: -0.01em;
@@ -137,19 +138,20 @@ label:has(> input[type="radio"]) {
 .app-nav-btn:hover,
 .app-nav-btn:focus-visible,
 button.app-nav-btn.tab-btn:hover {
-  background: rgba(255, 255, 255, 0.07);
-  color: #fff;
+  background: rgba(31, 31, 30, 0.05);
+  color: var(--text-strong);
   transform: none;
 }
 
 .app-nav-btn.active,
 button.app-nav-btn.tab-btn.active {
-  background: rgba(255, 255, 255, 0.13);
-  color: #fff;
+  background: color-mix(in srgb, var(--brand) 11%, var(--nav-bg));
+  color: var(--brand);
+  font-weight: 600;
 }
 
 .app-sidebar :focus-visible {
-  outline: 2px solid #7fd6cd;
+  outline: 2px solid var(--brand);
   outline-offset: -2px;
 }
 
@@ -165,7 +167,7 @@ button.app-nav-btn.tab-btn.active {
 
 .app-sidebar-foot {
   padding: 12px 10px 0;
-  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  border-top: 1px solid var(--line);
 }
 
 .app-sidebar .user-badge {
@@ -434,7 +436,7 @@ summary:focus-visible {
   left: -25px;
   width: 9px;
   height: 9px;
-  border: solid #8a9995;
+  border: solid #908a99;
   border-width: 1.8px 1.8px 0 0;
   content: "";
   transform: rotate(45deg);
@@ -467,7 +469,7 @@ summary:focus-visible {
 .flow-seq {
   display: grid;
   gap: 7px;
-  color: #7d8986;
+  color: #827d89;
   font: 500 15px/1.2 "JetBrains Mono", ui-monospace, monospace;
   letter-spacing: 0.1em;
 }
@@ -487,7 +489,7 @@ summary:focus-visible {
 .flow-rank i {
   height: 13px;
   border-radius: 4px;
-  background: #c3cecb;
+  background: #c7c3ce;
 }
 
 .flow-rank i:nth-child(1) { width: 100%; background: var(--art-main); }
@@ -581,19 +583,19 @@ summary:focus-visible {
   stroke-linejoin: round;
 }
 
-.choice-art .art-paper { fill: #fff; stroke: #a9b5b2; }
-.choice-art .art-wait { stroke: #a9b5b2; stroke-dasharray: 4 5; }
-.choice-art .art-line { stroke: #7f8e8a; }
+.choice-art .art-paper { fill: #fff; stroke: #aea9b5; }
+.choice-art .art-wait { stroke: #aea9b5; stroke-dasharray: 4 5; }
+.choice-art .art-line { stroke: #857f8e; }
 .choice-art .art-loop { stroke: var(--art-main); stroke-width: 3; }
-.choice-art .art-text { stroke: #c3cecb; stroke-width: 4; }
-.choice-art .art-rail path { stroke: #ccd6d3; stroke-width: 4; }
+.choice-art .art-text { stroke: #c7c3ce; stroke-width: 4; }
+.choice-art .art-rail path { stroke: #d0ccd6; stroke-width: 4; }
 .choice-art .art-fill path { stroke: var(--art-main); stroke-width: 4; }
 .choice-art .art-knob circle { fill: #fff; stroke: var(--art-main); stroke-width: 2.5; }
-.choice-art .art-dot { fill: #bcc8c5; }
+.choice-art .art-dot { fill: #c1bcc8; }
 .choice-art .art-hit,
 .choice-art .art-tick circle { fill: var(--art-main); }
 .choice-art .art-tickmark { stroke: #fff; }
-.choice-art .art-play { fill: #a9b5b2; stroke: #a9b5b2; }
+.choice-art .art-play { fill: #aea9b5; stroke: #aea9b5; }
 
 .home-context-row {
   display: flex;
