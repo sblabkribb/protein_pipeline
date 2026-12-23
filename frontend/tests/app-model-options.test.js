@@ -18,11 +18,25 @@ for (const id of ["ligandmpnn_use", "bioemu_v2"]) {
     assert.ok(source.includes(`  ${id}: {`), "needs an entry in the question metadata map");
     assert.ok(
       new RegExp(`const ANSWER_BOOL_KEYS = new Set\\(\\[[^\\]]*"${id}"`, "s").test(source),
-      "needs to be a boolean, or it renders as a text box"
+      "needs to be a boolean, or its value is never parsed as one"
+    );
+    // Which control a question gets is decided by these two sets, not by
+    // ANSWER_BOOL_KEYS. Out of them, a question falls through to the text
+    // bucket and is drawn as a box containing the word "false".
+    assert.ok(
+      new RegExp(`const choiceQuestionIds = new Set\\(\\[[^\\]]*"${id}"`, "s").test(source),
+      "needs to be a choice question, or it renders as a text box"
     );
     assert.ok(
-      new RegExp(`const SETUP_EXPERT_QUESTION_IDS = new Set\\(\\[[^\\]]*"${id}"`, "s").test(source),
-      "needs to be an expert question, or it never reaches the advanced step"
+      new RegExp(`const compactChoiceQuestionIds = new Set\\(\\[[^\\]]*"${id}"`, "s").test(source),
+      "needs to be compact, or the option board never draws its switch"
+    );
+    // The board only draws questions belonging to the step on screen, and
+    // these switches are declared in the workflow board beside RFD3 and
+    // BioEmu. On the expert step the board would never find them.
+    assert.ok(
+      new RegExp(`const SETUP_WORKFLOW_QUESTION_IDS = new Set\\(\\[[^\\]]*"${id}"`, "s").test(source),
+      "needs to be a workflow question, or its switch is never drawn"
     );
     assert.ok(source.includes(`id: "${id}",`), "needs to be pushed into at least one question list");
   });
@@ -38,6 +52,40 @@ test("the advanced step offers BioEmu2 everywhere it offers BioEmu", () => {
   const carded = (id) => source.match(new RegExp(`renderBooleanField\\(\\{\\n\\s*id: "${id}",`, "g")) ?? [];
   assert.equal(carded("bioemu_v2").length, carded("bioemu_use").length);
   assert.equal(carded("ligandmpnn_use").length, 1);
+});
+
+test("every switch the option board draws has a question to draw", () => {
+  // renderBooleanField looks its question up and returns quietly when there is
+  // none, so a switch declared for a question that is not a compact choice
+  // question on that step simply never appears -- no error, no control. That
+  // is exactly how LigandMPNN and BioEmu2 reached users as text boxes reading
+  // "false", with every other test passing. This holds for all of them.
+  const ids = [...source.matchAll(/renderBooleanField\(\{\n\s*id: "([a-z0-9_]+)"/g)].map((m) => m[1]);
+  assert.ok(ids.length >= 7, `expected the board's switches, found ${ids.length}`);
+  for (const id of new Set(ids)) {
+    assert.ok(
+      new RegExp(`const compactChoiceQuestionIds = new Set\\(\\[[^\\]]*"${id}"`, "s").test(source),
+      `${id} has a switch in the option board but is not a compact choice question`
+    );
+  }
+});
+
+test("PLACER's rerank is drawn as buttons, not as a text box", () => {
+  // Its three buttons were written and never ran, for the same reason: the id
+  // was in neither set. It stays out of the compact set on purpose -- three
+  // choices read better on their own card, as the stage pickers do.
+  assert.ok(
+    /const choiceQuestionIds = new Set\(\[[^\]]*"placer_rerank"/s.test(source),
+    "placer_rerank needs to be a choice question, or it renders as a text box"
+  );
+  assert.ok(
+    !/const compactChoiceQuestionIds = new Set\(\[[^\]]*"placer_rerank"/s.test(source),
+    "placer_rerank is not a boolean switch and does not belong in the option board"
+  );
+  assert.ok(
+    source.includes('if (q.id === "placer_rerank") {'),
+    "needs the branch that renders its buttons"
+  );
 });
 
 test("neither option is treated as a stage gate", () => {
@@ -113,9 +161,11 @@ test("PLACER's numeric answers are parsed as numbers", () => {
   assert.ok(/ANSWER_FLOAT_KEYS = new Set\(\[[^\]]*"placer_prmsd_cutoff"/s.test(source));
 });
 
-test("PLACER's rank-by choice is buttons, not a text box", () => {
-  // The form has no select widget. As free text a typo would fall through to
-  // the default while the user believed they had changed it.
+test("PLACER's rank-by offers exactly the three scores the tool takes", () => {
+  // Note what this does NOT check: that the branch ever runs. It did not, for
+  // months, while this passed -- see the test above, which checks that.
+  // As free text a typo falls through to the default while the user believes
+  // they changed it.
   assert.ok(source.includes('if (q.id === "placer_rerank")'));
   for (const v of ["prmsd", "plddt", "plddt_pde"]) {
     assert.ok(source.includes(`value: "${v}" }`), `missing the ${v} choice`);
