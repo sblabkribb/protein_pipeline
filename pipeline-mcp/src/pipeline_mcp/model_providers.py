@@ -11,6 +11,8 @@ from cryptography.fernet import Fernet
 from cryptography.fernet import InvalidToken
 
 from .clients.runpod import RunPodClient
+from .net_guard import UnsafeEndpointError
+from .net_guard import require_public_https_url
 
 
 PROVIDER_TYPES = {"runpod", "http_api", "disabled"}
@@ -112,6 +114,21 @@ def _normalize_scope_user(value: object | None) -> str:
     return key[:96]
 
 
+_DESTINATION_FIELDS = ("provider_type", "base_url", "api_base", "endpoint_id")
+
+
+def _same_destination(a: dict[str, Any], b: dict[str, Any]) -> bool:
+    return all(str(a.get(key) or "") == str(b.get(key) or "") for key in _DESTINATION_FIELDS)
+
+
+def check_provider_endpoints(provider: dict[str, Any]) -> None:
+    """Personal providers may only point at public https services."""
+    if provider.get("provider_type") == "http_api" and provider.get("base_url"):
+        require_public_https_url(str(provider["base_url"]), field="base_url")
+    if provider.get("provider_type") == "runpod" and provider.get("api_base"):
+        require_public_https_url(str(provider["api_base"]), field="api_base")
+
+
 class ModelProviderStore:
     def __init__(self, output_root: str | Path) -> None:
         self.output_root = Path(output_root)
@@ -188,7 +205,16 @@ class ModelProviderStore:
         else:
             provider["scope"] = "global"
         if isinstance(user_stored, dict):
+            # A shared credential goes only where the shared provider sends it.
+            # A personal record that points elsewhere has to bring its own.
+            shared = self._normalize_record(key, provider)
+            personal = self._normalize_record(key, user_stored)
+            keep_shared = _same_destination(shared, personal)
+            own_token = personal["token"] if personal["token"] != shared["token"] else ""
             provider.update(user_stored)
+            provider.pop("token_encrypted", None)
+            provider["token"] = own_token or (shared["token"] if keep_shared else "")
+            provider["personal_destination"] = not keep_shared
             provider["source"] = "user"
             provider["scope"] = "user"
             provider["scope_user"] = user_key
@@ -203,6 +229,7 @@ class ModelProviderStore:
         actor: str = "",
         scope: str = "global",
         user_id: str | None = None,
+        trusted: bool = True,
     ) -> dict[str, Any]:
         target_scope = _normalize_scope(scope)
         user_key = _normalize_scope_user(user_id) if target_scope == "user" else ""
@@ -258,9 +285,19 @@ class ModelProviderStore:
             "scope": target_scope,
             "scope_user": user_key,
             "updated_by": str(actor or ""),
+            "trusted_endpoint": bool(trusted),
         }
-        token = str(payload.get("token") if "token" in payload else current.get("token") or "").strip()
+        if target_scope == "user" and "token" not in payload:
+            # Keep the user's own saved token; never copy the shared one.
+            previous = self._normalize_record(key, stored) if isinstance(stored, dict) else {}
+            token = str(previous.get("token") or "").strip()
+            if previous and not _same_destination(previous, self._normalize_record(key, next_record)):
+                token = ""
+        else:
+            token = str(payload.get("token") if "token" in payload else current.get("token") or "").strip()
         normalized = self._normalize_record(key, next_record)
+        if not trusted and not self._matches_shared(key, normalized):
+            check_provider_endpoints(normalized)
         data = self._load_for_scope(target_scope, user_key)
         stored = dict(normalized)
         if token:
@@ -274,14 +311,21 @@ class ModelProviderStore:
         self._save_for_scope(target_scope, user_key, data)
         return self.get_effective(key, user_id=user_key if target_scope == "user" else None)
 
+    def _matches_shared(self, key: str, record: dict[str, Any]) -> bool:
+        if key not in MODEL_SPEC_BY_KEY and key not in self._load():
+            return False
+        return _same_destination(self.get_effective(key, include_secret=True), record)
+
     def health(
         self,
         model_key: str,
         provider_override: dict[str, Any] | None = None,
         *,
         user_id: str | None = None,
+        trusted: bool = True,
     ) -> dict[str, Any]:
         provider = self.get_effective(model_key, include_secret=True, user_id=user_id)
+        saved = dict(provider)
         if isinstance(provider_override, dict):
             key = self._normalize_model_key(model_key, allow_custom=True)
             draft = dict(provider)
@@ -289,6 +333,17 @@ class ModelProviderStore:
             draft["model_key"] = key
             draft["source"] = "draft"
             provider = self._public_record(self._normalize_record(key, draft), include_secret=True)
+            if not trusted and not _same_destination(saved, provider):
+                own_token = str(provider_override.get("token") or "").strip()
+                provider = self._public_record(
+                    self._normalize_record(key, {**provider, "token": own_token}),
+                    include_secret=True,
+                )
+        if not trusted and not self._matches_shared(str(provider.get("model_key") or ""), provider):
+            try:
+                check_provider_endpoints(provider)
+            except UnsafeEndpointError as exc:
+                return {"ok": False, "ready": False, "error": str(exc), "provider": self._public_record(provider)}
         provider_type = provider.get("provider_type")
         if provider_type == "runpod":
             endpoint_id = str(provider.get("endpoint_id") or "").strip()
@@ -335,7 +390,7 @@ class ModelProviderStore:
         if token:
             headers["Authorization"] = f"Bearer {token}"
         try:
-            response = requests.get(f"{base_url}/healthz", headers=headers, timeout=min(float(provider.get("timeout_s") or 30), 30.0))
+            response = requests.get(f"{base_url}/healthz", headers=headers, timeout=min(float(provider.get("timeout_s") or 30), 30.0), allow_redirects=False)
             response.raise_for_status()
             payload = response.json()
             if not isinstance(payload, dict):
@@ -419,6 +474,8 @@ class ModelProviderStore:
             "scope_user": str(record.get("scope_user") or "").strip(),
             "updated_by": str(record.get("updated_by") or ""),
             "token": token,
+            "trusted_endpoint": bool(record.get("trusted_endpoint", False)),
+            "personal_destination": bool(record.get("personal_destination", False)),
         }
         out["configured"] = self._configured(out)
         return out

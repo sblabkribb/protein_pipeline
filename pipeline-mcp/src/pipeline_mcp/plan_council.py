@@ -120,8 +120,25 @@ def user_charter_path(expert_id: str, output_root: str | Path | None = None) -> 
     return root / SKILL_DIRNAME / f"{expert_id}.json"
 
 
+def personal_charter_root(output_root: str | Path, user_key: str) -> Path:
+    """한 사용자만 쓰는 헌장 루트. 공용 헌장은 모델 관리자만 바꾼다."""
+    return Path(output_root) / SKILL_DIRNAME / "users" / user_key
+
+
+def _is_personal_root(output_root: str | Path | None) -> bool:
+    return bool(output_root) and Path(output_root).parent.name == "users" \
+        and Path(output_root).parent.parent.name == SKILL_DIRNAME
+
+
 def _read_user_charter(expert_id: str, output_root: str | Path | None = None) -> dict | None:
-    """깨진 파일은 없는 것과 같다 - builtin 으로 폴백한다."""
+    """깨진 파일은 없는 것과 같다 - 개인, 공용, builtin 순으로 폴백한다."""
+    own = _read_charter_file(expert_id, output_root)
+    if own is None and _is_personal_root(output_root):
+        return _read_charter_file(expert_id, Path(output_root).parents[2])
+    return own
+
+
+def _read_charter_file(expert_id: str, output_root: str | Path | None = None) -> dict | None:
     try:
         payload = json.loads(
             user_charter_path(expert_id, output_root).read_text(encoding="utf-8")
@@ -183,7 +200,8 @@ def reset_council_skill(expert_id: str, output_root: str | Path | None = None) -
         user_charter_path(expert_id, output_root).unlink()
     except OSError:
         pass
-    return {"expert_id": expert_id, "source": "builtin"}
+    remaining = _read_user_charter(expert_id, output_root)
+    return {"expert_id": expert_id, "source": "user" if remaining else "builtin"}
 
 
 def build_expert_prompt(plan: dict, expert: Expert) -> str:

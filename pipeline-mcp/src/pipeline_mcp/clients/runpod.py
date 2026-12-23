@@ -57,6 +57,8 @@ class RunPodClient:
         return _RUNPOD_JOB_API_BASE
 
     def _raise_for_status(self, response: requests.Response) -> None:
+        if getattr(response, "is_redirect", False):
+            raise RuntimeError("RunPod API returned an unexpected redirect")
         try:
             response.raise_for_status()
         except requests.HTTPError as exc:
@@ -85,6 +87,7 @@ class RunPodClient:
             json=json_body,
             timeout=self.timeout_s,
             verify=requests_verify_arg(ca_bundle=self.ca_bundle, skip_verify=self.skip_verify),
+            allow_redirects=False,
         )
         self._raise_for_status(response)
         if not response.content:
@@ -99,6 +102,7 @@ class RunPodClient:
             json={"input": input_payload},
             timeout=self.timeout_s,
             verify=requests_verify_arg(ca_bundle=self.ca_bundle, skip_verify=self.skip_verify),
+            allow_redirects=False,
         )
         self._raise_for_status(r)
         data = r.json()
@@ -114,6 +118,7 @@ class RunPodClient:
             headers=self._headers(),
             timeout=self.timeout_s,
             verify=requests_verify_arg(ca_bundle=self.ca_bundle, skip_verify=self.skip_verify),
+            allow_redirects=False,
         )
         self._raise_for_status(r)
         data = r.json()
@@ -128,6 +133,7 @@ class RunPodClient:
             headers=self._headers(),
             timeout=self.timeout_s,
             verify=requests_verify_arg(ca_bundle=self.ca_bundle, skip_verify=self.skip_verify),
+            allow_redirects=False,
         )
         self._raise_for_status(r)
         data = r.json()
@@ -142,6 +148,7 @@ class RunPodClient:
             headers=self._headers(),
             timeout=self.timeout_s,
             verify=requests_verify_arg(ca_bundle=self.ca_bundle, skip_verify=self.skip_verify),
+            allow_redirects=False,
         )
         self._raise_for_status(r)
         data = r.json()

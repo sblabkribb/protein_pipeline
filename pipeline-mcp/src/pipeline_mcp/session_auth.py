@@ -9,6 +9,7 @@ import threading
 import time
 from typing import Any
 
+from .fs_private import write_private_text
 from .oidc import OIDCSettings
 from .oidc import claims_from_oidc_token_data
 from .oidc import claims_to_user
@@ -286,10 +287,9 @@ class SessionManager:
 
     def _save_locked(self) -> None:
         payload = {"sessions": self._sessions}
-        self.config.store_path.parent.mkdir(parents=True, exist_ok=True)
-        self.config.store_path.write_text(
+        write_private_text(
+            self.config.store_path,
             json.dumps(payload, ensure_ascii=False, indent=2) + "\n",
-            encoding="utf-8",
         )
 
     def _prune_expired_locked(self, now_ts: int | None = None) -> None:

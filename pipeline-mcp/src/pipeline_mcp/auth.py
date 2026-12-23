@@ -12,6 +12,10 @@ import secrets
 import time
 from typing import Any
 
+from .fs_private import restrict_file
+from .fs_private import write_private_bytes
+from .fs_private import write_private_text
+
 
 _USER_RE = re.compile(r"^[a-zA-Z0-9._-]{3,32}$")
 
@@ -40,8 +44,7 @@ class AuthManager:
 
     def save(self) -> None:
         payload = {"users": self.users}
-        self.config.store_path.parent.mkdir(parents=True, exist_ok=True)
-        self.config.store_path.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        write_private_text(self.config.store_path, json.dumps(payload, ensure_ascii=False, indent=2) + "\n")
 
     def ensure_admin(self, username: str, password: str) -> None:
         _validate_username(username)
@@ -61,6 +64,9 @@ class AuthManager:
     def authenticate(self, username: str, password: str) -> dict[str, Any] | None:
         user = self.users.get(username)
         if not user:
+            # Spend the same time as a real check so timing does not reveal
+            # which usernames exist.
+            _verify_password(password, _DUMMY_PASSWORD_HASH)
             return None
         if not _verify_password(password, str(user.get("password_hash") or "")):
             return None
@@ -88,6 +94,11 @@ class AuthManager:
         if not user:
             return None
         return _public_user(user)
+
+    def lookup(self, username: str) -> dict[str, Any] | None:
+        """The account as it is now, or None when it no longer exists."""
+        user = self.users.get(str(username or ""))
+        return _public_user(user) if user else None
 
     def create_user(self, *, username: str, password: str, role: str = "user") -> dict[str, Any]:
         _validate_username(username)
@@ -128,7 +139,27 @@ class AuthManager:
         if not username:
             return user
         existing = self.users.get(username)
+        if existing is not None and not existing.get("external"):
+            # A local account happens to have the same name. The identity
+            # provider vouches for this person, not for the local account, so
+            # the role is the one in the token and never the local one.
+            return {
+                **_public_user({**user, "created_at": existing.get("created_at")}),
+                "status": _normalize_status(existing.get("status") or "approved"),
+                "email": str(user.get("email") or ""),
+                "subject": str(user.get("subject") or ""),
+            }
+        if existing is not None:
+            known = str(existing.get("subject") or "")
+            presented = str(user.get("subject") or "")
+            if known and presented and known != presented:
+                # The name was released and taken by someone else.
+                return {**_public_user(user), "role": "user", "status": "pending"}
         if existing is None:
+            prefix = safe_run_prefix(username)
+            if any(safe_run_prefix(name) == prefix for name in self.users):
+                # Two names that map to one run prefix would share their runs.
+                default_status = "pending"
             status = "approved" if str(user.get("role") or "") == "admin" else str(default_status or "approved")
             existing = {
                 "username": username,
@@ -227,6 +258,9 @@ def _verify_password(password: str, stored: str) -> bool:
     return hmac.compare_digest(dk, expected)
 
 
+_DUMMY_PASSWORD_HASH = _hash_password(secrets.token_hex(16))
+
+
 def _issue_token(secret: bytes, *, username: str, role: str, ttl_s: int) -> str:
     now = int(time.time())
     payload = {
@@ -300,8 +334,7 @@ def _load_or_create_secret(path: Path) -> bytes:
         if data:
             return data
     secret = secrets.token_bytes(32)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_bytes(secret)
+    write_private_bytes(path, secret)
     return secret
 
 
@@ -318,6 +351,8 @@ def load_auth_manager() -> AuthManager | None:
 
     users = _load_users(store_path)
     secret = _load_or_create_secret(secret_path)
+    restrict_file(store_path)
+    restrict_file(secret_path)
     manager = AuthManager(
         config=AuthConfig(enabled=True, store_path=store_path, secret_path=secret_path, token_ttl_s=ttl_s),
         users=users,

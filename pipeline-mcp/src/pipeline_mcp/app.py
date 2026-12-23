@@ -36,12 +36,17 @@ from .clients.placer import PlacerClient
 from .queue_eta_hook import record_job_duration
 from .config import load_config
 from .model_providers import ModelProviderStore
+from .model_providers import check_provider_endpoints
 from .model_providers import provider_api_base
 from .pipeline import PipelineRunner
 
 
 def _provider(store: ModelProviderStore, model_key: str, provider_user: str | None = None) -> dict:
-    return store.get_effective(model_key, include_secret=True, user_id=provider_user)
+    provider = store.get_effective(model_key, include_secret=True, user_id=provider_user)
+    if provider.get("personal_destination") and not provider.get("trusted_endpoint"):
+        # Checked again at use: the name may resolve elsewhere than when saved.
+        check_provider_endpoints(provider)
+    return provider
 
 
 def _provider_is_http(provider: dict) -> bool:
@@ -58,6 +63,8 @@ def _runpod_for_provider(default_runpod: RunPodClient, provider: dict) -> RunPod
     if api_base.rstrip("/") != "https://api.runpod.ai/v2":
         # RunPod 호환 게이트웨이(bio_model_portal 등) 경유. 토큰이 없으면
         # 게이트웨이 인증이 깨지므로 기본 클라이언트로 두지 않고 명시한다.
+        if not api_key and provider.get("personal_destination"):
+            raise ValueError("a personal RunPod-compatible provider needs its own API key")
         return RunPodClient(
             api_key=api_key or default_runpod.api_key,
             ca_bundle=default_runpod.ca_bundle,

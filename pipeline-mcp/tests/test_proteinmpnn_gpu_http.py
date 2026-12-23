@@ -24,7 +24,7 @@ class ProteinMPNNGpuHttpClientTest(unittest.TestCase):
     def test_posts_runpod_payload_to_gpu_worker_and_parses_output(self):
         calls = []
 
-        def fake_post(url, *, headers, json, timeout):
+        def fake_post(url, *, headers, json, timeout, **_kwargs):
             calls.append(
                 {
                     "url": url,
@@ -85,10 +85,10 @@ class ProteinMPNNGpuHttpClientTest(unittest.TestCase):
         # "ProteinMPNN GPU output missing/invalid: {'status': 'PENDING'}".
         get_calls = []
 
-        def fake_post(url, *, headers, json, timeout):
+        def fake_post(url, *, headers, json, timeout, **_kwargs):
             return _FakeResponse({"id": "job-1", "status": "PENDING"})
 
-        def fake_get(url, *, headers, params, timeout):
+        def fake_get(url, *, headers, params, timeout, **_kwargs):
             get_calls.append(params)
             if len(get_calls) < 2:
                 return _FakeResponse({"id": "job-1", "status": "RUNNING"})
@@ -168,7 +168,7 @@ class ProteinMPNNSeedRecordTest(unittest.TestCase):
 
     @staticmethod
     def _fake_post(calls):
-        def fake_post(url, *, headers, json, timeout):
+        def fake_post(url, *, headers, json, timeout, **_kwargs):
             calls.append(json["input"])
             return _FakeResponse(
                 {

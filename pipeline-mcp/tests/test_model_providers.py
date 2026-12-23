@@ -159,7 +159,7 @@ def test_provider_health_can_check_unsaved_http_provider(tmp_path, monkeypatch):
         def json(self):
             return {"ok": True, "ready": True, "model": "colabfold"}
 
-    def fake_get(url, headers=None, timeout=None):  # type: ignore[no-untyped-def]
+    def fake_get(url, headers=None, timeout=None, **_kwargs):  # type: ignore[no-untyped-def]
         calls.append({"url": url, "headers": headers, "timeout": timeout})
         return _Response()
 

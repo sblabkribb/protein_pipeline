@@ -64,7 +64,7 @@ class LocalHTTPThermoMPNNClient:
         if self.token:
             headers["Authorization"] = f"Bearer {self.token}"
         response = requests.get(
-            self.base_url.rstrip("/") + "/healthz", headers=headers, timeout=30.0
+            self.base_url.rstrip("/") + "/healthz", headers=headers, timeout=30.0, allow_redirects=False
         )
         response.raise_for_status()
         return response.json()

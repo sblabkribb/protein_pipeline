@@ -31,7 +31,7 @@ def test_local_http_rfd3_does_not_send_callback_in_json_payload(monkeypatch):
     calls: list[dict] = []
     seen_job_ids: list[str] = []
 
-    def fake_post(url, headers=None, json=None, timeout=None):  # type: ignore[no-untyped-def]
+    def fake_post(url, headers=None, json=None, timeout=None, **_kwargs):  # type: ignore[no-untyped-def]
         json_module.dumps(json)
         calls.append(json)
         return _Response({"status": "COMPLETED", "job_id": "rfd3-local-job", "output": {"selected_pdb": "ATOM\n"}})
@@ -49,7 +49,7 @@ def test_local_http_rfd3_does_not_send_callback_in_json_payload(monkeypatch):
 
 
 def test_local_http_af2_omits_inline_archive_payloads_from_results(monkeypatch):
-    def fake_post(url, headers=None, json=None, timeout=None):  # type: ignore[no-untyped-def]
+    def fake_post(url, headers=None, json=None, timeout=None, **_kwargs):  # type: ignore[no-untyped-def]
         json_module.dumps(json)
         return _Response(
             {
@@ -87,7 +87,7 @@ def test_local_http_bioemu_does_not_send_callback_in_json_payload(monkeypatch):
     calls: list[dict] = []
     seen_job_ids: list[str] = []
 
-    def fake_post(url, headers=None, json=None, timeout=None):  # type: ignore[no-untyped-def]
+    def fake_post(url, headers=None, json=None, timeout=None, **_kwargs):  # type: ignore[no-untyped-def]
         json_module.dumps(json)
         calls.append(json)
         return _Response({"status": "COMPLETED", "job_id": "bioemu-local-job", "output": {"samples": []}})
@@ -108,7 +108,7 @@ def test_local_http_surfaces_worker_error_body_on_500(monkeypatch):
     # Worker returns its real failure as JSON even with HTTP 500. The client must
     # raise that detail, not the opaque "500 Server Error ... for url" that
     # raise_for_status() would produce (which reads like a GPU outage).
-    def fake_post(url, headers=None, json=None, timeout=None):  # type: ignore[no-untyped-def]
+    def fake_post(url, headers=None, json=None, timeout=None, **_kwargs):  # type: ignore[no-untyped-def]
         return _Response(
             {
                 "ok": False,
@@ -132,7 +132,7 @@ def test_local_http_surfaces_worker_error_body_on_500(monkeypatch):
 def test_local_http_bioemu_rejects_non_iupac_sequence_before_dispatch(monkeypatch):
     posted: list = []
 
-    def fake_post(url, headers=None, json=None, timeout=None):  # type: ignore[no-untyped-def]
+    def fake_post(url, headers=None, json=None, timeout=None, **_kwargs):  # type: ignore[no-untyped-def]
         posted.append(json)
         return _Response({"status": "COMPLETED", "output": {"samples": []}})
 
@@ -157,7 +157,7 @@ def test_local_http_diffdock_does_not_send_callback_in_json_payload(monkeypatch)
         zf.writestr("smoke_diffdock/rank1.sdf", "rank1 sdf text")
     zip_b64 = base64.b64encode(zip_buffer.getvalue()).decode("ascii")
 
-    def fake_post(url, headers=None, json=None, timeout=None):  # type: ignore[no-untyped-def]
+    def fake_post(url, headers=None, json=None, timeout=None, **_kwargs):  # type: ignore[no-untyped-def]
         json_module.dumps(json)
         calls.append(json)
         return _Response(
@@ -192,10 +192,10 @@ def test_local_http_polls_status_when_worker_returns_pending(monkeypatch):
     status_params: list[dict] = []
     seen_job_ids: list[str] = []
 
-    def fake_post(url, headers=None, json=None, timeout=None):  # type: ignore[no-untyped-def]
+    def fake_post(url, headers=None, json=None, timeout=None, **_kwargs):  # type: ignore[no-untyped-def]
         return _Response({"id": "job-1", "status": "PENDING"})
 
-    def fake_get(url, headers=None, params=None, timeout=None):  # type: ignore[no-untyped-def]
+    def fake_get(url, headers=None, params=None, timeout=None, **_kwargs):  # type: ignore[no-untyped-def]
         status_params.append({"url": url, "params": params})
         if len(status_params) < 3:
             return _Response({"id": "job-1", "status": "RUNNING"})
@@ -220,10 +220,10 @@ def test_local_http_polls_status_when_worker_returns_pending(monkeypatch):
 
 
 def test_local_http_raises_worker_error_on_failed_job(monkeypatch):
-    def fake_post(url, headers=None, json=None, timeout=None):  # type: ignore[no-untyped-def]
+    def fake_post(url, headers=None, json=None, timeout=None, **_kwargs):  # type: ignore[no-untyped-def]
         return _Response({"id": "job-2", "status": "PENDING"})
 
-    def fake_get(url, headers=None, params=None, timeout=None):  # type: ignore[no-untyped-def]
+    def fake_get(url, headers=None, params=None, timeout=None, **_kwargs):  # type: ignore[no-untyped-def]
         return _Response({"id": "job-2", "status": "FAILED", "error": "contig invalid"})
 
     monkeypatch.setattr("pipeline_mcp.clients.local_http.requests.post", fake_post)
@@ -238,7 +238,7 @@ def test_local_http_raises_worker_error_on_failed_job(monkeypatch):
 
 def test_local_http_synchronous_worker_still_returns_without_polling(monkeypatch):
     """동기 응답을 주는 기존 워커의 동작은 바뀌지 않아야 한다."""
-    def fake_post(url, headers=None, json=None, timeout=None):  # type: ignore[no-untyped-def]
+    def fake_post(url, headers=None, json=None, timeout=None, **_kwargs):  # type: ignore[no-untyped-def]
         return _Response({"status": "COMPLETED", "job_id": "sync-1",
                           "output": {"selected_pdb": "ATOM\n"}})
 

@@ -14,6 +14,10 @@ import zipfile
 import requests
 
 from ..models import SequenceRecord
+from ..net_guard import require_safe_cli_args
+from ..net_guard import require_safe_config_path
+from ..net_guard import require_single_line
+from ..net_guard import safe_file_stem
 
 
 def _colabfold_max_concurrency() -> int:
@@ -169,6 +173,10 @@ class LocalHttpRunClient:
 
     def _parse_response(self, response: Any, endpoint: str) -> dict[str, Any]:
         status_code = getattr(response, "status_code", 200) or 200
+        if 300 <= status_code < 400:
+            # Following it could lead somewhere the configured address was
+            # never checked for, with the worker token attached.
+            raise RuntimeError(f"{endpoint} returned an unexpected redirect")
         if status_code >= 400:
             # GPU workers return their real failure (e.g. an input-validation
             # AssertionError) as JSON in the body even on HTTP 500. Surface that
@@ -227,6 +235,7 @@ class LocalHttpRunClient:
             headers=self._headers(),
             json={"input": payload},
             timeout=float(self.timeout_s),
+            allow_redirects=False,
         )
         data = self._parse_response(response, endpoint)
         job_id = str(data.get("id") or data.get("job_id") or "").strip()
@@ -260,6 +269,7 @@ class LocalHttpRunClient:
                     headers=self._headers(),
                     params={"id": job_id},
                     timeout=30.0,
+                    allow_redirects=False,
                 )
             except requests.RequestException as exc:
                 consecutive_errors += 1
@@ -376,7 +386,9 @@ class LocalHTTPDiffDockClient:
     def dock(self, **kwargs: Any) -> dict[str, Any]:
         payload = dict(kwargs)
         on_job_id = payload.pop("on_job_id", None)
-        complex_name = str(payload.get("complex_name") or "complex")
+        # The worker runs `cmd`, so nothing in it may carry shell syntax.
+        complex_name = safe_file_stem(payload.get("complex_name"), default="complex")
+        payload["complex_name"] = complex_name
         if "protein_ligand_csv" not in payload:
             protein_pdb = str(payload.pop("protein_pdb", "") or "")
             ligand_smiles = payload.pop("ligand_smiles", None)
@@ -385,9 +397,15 @@ class LocalHTTPDiffDockClient:
                 raise ValueError("DiffDock requires protein_pdb text")
             if not (ligand_smiles or ligand_sdf):
                 raise ValueError("DiffDock requires ligand_smiles or ligand_sdf")
-            config = str(payload.get("config") or "default_inference_args.yaml")
-            out_dir = str(payload.get("out_dir") or "results/")
-            extra_args = str(payload.get("extra_args") or "")
+            config = require_safe_config_path(
+                payload.get("config") or "default_inference_args.yaml", field="diffdock_config"
+            )
+            out_dir = require_safe_config_path(payload.get("out_dir") or "results/", field="out_dir")
+            extra_args = require_safe_cli_args(
+                payload.get("extra_args"), field="diffdock_extra_args"
+            ) or ""
+            if ligand_smiles:
+                ligand_smiles = require_single_line(ligand_smiles, field="ligand_smiles")
             protein_name = f"{complex_name}.pdb"
             ligand_name = f"{complex_name}.sdf"
             csv_name = "input_protein_ligand_info.csv"

@@ -24,6 +24,9 @@ import threading
 import time
 from typing import Any
 
+from .fs_private import restrict_file
+from .fs_private import write_private_text
+
 
 TOKEN_PREFIX = "kbfpat_"
 _LAST_USED_PERSIST_INTERVAL_S = 300
@@ -52,6 +55,7 @@ class PatStore:
         self.config = config
         self._lock = threading.Lock()
         self._keys: dict[str, dict[str, Any]] = self._load()
+        restrict_file(config.store_path)
 
     def _load(self) -> dict[str, dict[str, Any]]:
         path = self.config.store_path
@@ -67,10 +71,7 @@ class PatStore:
 
     def _save_locked(self) -> None:
         path = self.config.store_path
-        path.parent.mkdir(parents=True, exist_ok=True)
-        tmp = path.with_suffix(path.suffix + ".tmp")
-        tmp.write_text(json.dumps(self._keys, ensure_ascii=False, indent=2), encoding="utf-8")
-        tmp.replace(path)
+        write_private_text(path, json.dumps(self._keys, ensure_ascii=False, indent=2))
 
     def _ttl_to_expiry(self, now_ts: int, ttl_days: int | None) -> int:
         days = self.config.default_ttl_days if ttl_days is None else int(ttl_days)

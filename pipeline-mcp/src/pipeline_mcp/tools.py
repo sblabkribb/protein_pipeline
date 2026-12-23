@@ -26,6 +26,10 @@ from .bio.residue_exposure import classify_residues as _classify_residues
 from .bio.sdf import append_ligand_pdb
 from .bio.sdf import sdf_to_pdb
 from .bio.structure_fetch import resolve_structure_input
+from .access import can_manage_models
+from .access import require_run_arguments
+from .access import run_visible
+from .access import user_storage_key
 from .auth import AuthError
 from .cath_ops import job_kind_batch
 from .cath_ops import job_kind_train
@@ -37,6 +41,9 @@ from .cath_ops import read_managed_job_log
 from .cath_ops import stop_managed_job
 from .cath_ops import delete_managed_job
 from .cath_ops import summarize_all_subsets
+from .net_guard import require_safe_cli_args
+from .net_guard import require_safe_config_path
+from .net_guard import require_safe_env
 from .models import PipelineRequest
 from .models import SequenceRecord
 from .pipeline import PipelineRunner
@@ -234,6 +241,31 @@ def _build_chat_system_prompt(context: dict) -> str:
     return "\n".join(lines)
 
 
+def _caller(arguments: dict[str, Any]) -> dict[str, Any] | None:
+    """The signed-in user as the HTTP layer reported it, or None without auth."""
+    user = arguments.get("user")
+    return user if isinstance(user, dict) and user.get("username") else None
+
+
+def _council_root(runner, arguments: dict[str, Any]):
+    """Shared charters steer everybody's review, so only model managers edit
+    them; everyone else edits a personal copy."""
+    user = _caller(arguments)
+    if user is None or can_manage_models(user):
+        return runner.output_root
+    from .plan_council import personal_charter_root
+
+    return personal_charter_root(runner.output_root, user_storage_key(user))
+
+
+def _chat_session_key(arguments: dict[str, Any]) -> str:
+    """Attachment folder for this chat. The session id is chosen by the browser,
+    so it is tied to the account; knowing someone's id is not enough to read it."""
+    session_id = str(arguments.get("session_id") or "").strip()
+    owner = user_storage_key(_caller(arguments))
+    return f"{owner}-{session_id}" if session_id and owner else session_id
+
+
 def _chat_send_tool(runner, arguments: dict) -> dict:
     """MCP handler for chat.send. Runs the agent loop; read tools execute server-side
     through an allowlisted dispatcher. The api_key is transient and never stored/logged."""
@@ -242,7 +274,8 @@ def _chat_send_tool(runner, arguments: dict) -> dict:
     api_key = str(arguments.get("api_key") or "").strip()
     messages = list(arguments.get("messages") or [])
     context = arguments.get("context") or {}
-    session_id = str(arguments.get("session_id") or "").strip()
+    session_id = _chat_session_key(arguments)
+    user = _caller(arguments)
     attachments = arguments.get("attachments") or []
     system = _build_chat_system_prompt(context)
 
@@ -267,7 +300,12 @@ def _chat_send_tool(runner, arguments: dict) -> dict:
         if not real:
             return {"error": "tool not available"}
         try:
-            return dispatcher.call_tool(real, args or {})
+            call_args = dict(args or {})
+            call_args.pop("user", None)
+            require_run_arguments(user, call_args)
+            if user is not None:
+                call_args["user"] = user
+            return dispatcher.call_tool(real, call_args)
         except Exception as exc:  # never leak a stack to the model
             return {"error": str(exc)}
 
@@ -291,7 +329,7 @@ def _chat_send_tool(runner, arguments: dict) -> dict:
 
 
 def _chat_list_attachments_tool(runner, arguments: dict) -> dict:
-    session_id = str(arguments.get("session_id") or "").strip()
+    session_id = _chat_session_key(arguments)
     if not session_id:
         return {"attachments": []}
     return {"attachments": list_chat_attachments(runner.output_root, session_id)}
@@ -784,10 +822,8 @@ def _run_af2_predict(
     requested_preset = str(arguments.get("af2_model_preset") or "auto")
     db_preset = str(arguments.get("af2_db_preset") or "full_dbs")
     max_template_date = str(arguments.get("af2_max_template_date") or "2020-05-14")
-    extra_flags = (
-        str(arguments.get("af2_extra_flags"))
-        if arguments.get("af2_extra_flags")
-        else None
+    extra_flags = require_safe_cli_args(
+        arguments.get("af2_extra_flags"), field="af2_extra_flags"
     )
     # Per-sequence iteration is the safe default for multi-record FASTA: a
     # single worker 5xx on one sequence no longer kills the whole batch.
@@ -1105,10 +1141,13 @@ def _run_diffdock(runner: PipelineRunner, arguments: dict[str, Any]) -> dict[str
         arguments.get("ligand_sdf")
     )
     complex_name = str(arguments.get("complex_name") or "complex")
-    diffdock_config = str(
-        arguments.get("diffdock_config") or "default_inference_args.yaml"
+    diffdock_config = require_safe_config_path(
+        arguments.get("diffdock_config") or "default_inference_args.yaml",
+        field="diffdock_config",
     )
-    diffdock_extra_args = _as_text(arguments.get("diffdock_extra_args")).strip() or None
+    diffdock_extra_args = require_safe_cli_args(
+        arguments.get("diffdock_extra_args"), field="diffdock_extra_args"
+    )
     diffdock_cuda_visible_devices = (
         _as_text(arguments.get("diffdock_cuda_visible_devices")).strip() or None
     )
@@ -1523,7 +1562,9 @@ def _agent_chat_tool(
                 [
                     d.name
                     for d in output_path.iterdir()
-                    if d.is_dir() and not d.name.startswith("_")
+                    if d.is_dir()
+                    and not d.name.startswith(("_", "."))
+                    and run_visible(_caller(arguments), d.name)
                 ]
             )
             if runs:
@@ -4311,7 +4352,7 @@ def _model_provider_update_tool(runner: PipelineRunner, arguments: dict[str, Any
     if scope == "user" and not user_id:
         raise AuthError("user required")
     actor = str(user.get("username") or "")
-    return {"provider": store.upsert(model_key, provider, actor=actor, scope=scope, user_id=user_id), "scope": scope}
+    return {"provider": store.upsert(model_key, provider, actor=actor, scope=scope, user_id=user_id, trusted=not user or _can_manage_global_model_providers(user)), "scope": scope}
 
 
 def _model_provider_health_tool(runner: PipelineRunner, arguments: dict[str, Any]) -> dict[str, Any]:
@@ -4323,7 +4364,12 @@ def _model_provider_health_tool(runner: PipelineRunner, arguments: dict[str, Any
     user = _model_provider_user(arguments)
     scope = _model_provider_scope(arguments, user)
     user_id = _model_provider_user_id(user) if scope == "user" else None
-    return store.health(model_key, provider if isinstance(provider, dict) else None, user_id=user_id)
+    return store.health(
+        model_key,
+        provider if isinstance(provider, dict) else None,
+        user_id=user_id,
+        trusted=not user or _can_manage_global_model_providers(user),
+    )
 
 
 def _cath_get_batch_overview_tool(
@@ -6532,8 +6578,10 @@ def _completeness_flags(comparison: dict[str, object] | None) -> dict[str, objec
     }
 
 
-def _pick_baseline_run_id(output_root: str, run_id: str) -> str | None:
-    runs = list_runs(output_root, limit=200)
+def _pick_baseline_run_id(
+    output_root: str, run_id: str, *, user: dict[str, Any] | None = None
+) -> str | None:
+    runs = list_runs(output_root, limit=200, visible=lambda name: run_visible(user, name))
     for item in runs:
         rid = str(item or "").strip()
         if not rid or rid == run_id:
@@ -6548,7 +6596,9 @@ def _compare_runs(runner: PipelineRunner, arguments: dict[str, Any]) -> dict[str
         raise ValueError("run_id is required")
     baseline_run_id = str(arguments.get("baseline_run_id") or "").strip() or None
     if baseline_run_id is None:
-        baseline_run_id = _pick_baseline_run_id(runner.output_root, run_id)
+        baseline_run_id = _pick_baseline_run_id(
+            runner.output_root, run_id, user=_caller(arguments)
+        )
     if not baseline_run_id:
         raise ValueError("baseline_run_id is required when no prior run exists")
 
@@ -7726,8 +7776,10 @@ def pipeline_request_from_args(
     rfd3_select_unfixed_sequence = (
         _as_text(args.get("rfd3_select_unfixed_sequence")).strip() or None
     )
-    rfd3_cli_args = _as_text(args.get("rfd3_cli_args")).strip() or None
-    rfd3_env = _as_dict_str(args.get("rfd3_env"), name="rfd3_env")
+    rfd3_cli_args = require_safe_cli_args(args.get("rfd3_cli_args"), field="rfd3_cli_args")
+    rfd3_env = require_safe_env(
+        _as_dict_str(args.get("rfd3_env"), name="rfd3_env"), field="rfd3_env"
+    )
     rfd3_design_index = _as_int(args.get("rfd3_design_index"), 0)
     rfd3_use_ensemble = _as_bool(args.get("rfd3_use_ensemble"), False)
     rfd3_max_return_designs = _as_int(args.get("rfd3_max_return_designs"), 10)
@@ -7829,14 +7881,21 @@ def pipeline_request_from_args(
             requested_return_count,
             bioemu_filter_samples,
         )
-    bioemu_env = _as_dict_str(args.get("bioemu_env"), name="bioemu_env")
+    bioemu_env = require_safe_env(
+        _as_dict_str(args.get("bioemu_env"), name="bioemu_env"), field="bioemu_env"
+    )
 
     diffdock_ligand_smiles = (
         _as_text(args.get("diffdock_ligand_smiles")).strip() or None
     )
     diffdock_ligand_sdf = _as_text(args.get("diffdock_ligand_sdf")).strip() or None
-    diffdock_config = str(args.get("diffdock_config") or "default_inference_args.yaml")
-    diffdock_extra_args = _as_text(args.get("diffdock_extra_args")).strip() or None
+    diffdock_config = require_safe_config_path(
+        args.get("diffdock_config") or "default_inference_args.yaml",
+        field="diffdock_config",
+    )
+    diffdock_extra_args = require_safe_cli_args(
+        args.get("diffdock_extra_args"), field="diffdock_extra_args"
+    )
     diffdock_cuda_visible_devices = (
         _as_text(args.get("diffdock_cuda_visible_devices")).strip() or None
     )
@@ -8072,8 +8131,8 @@ def pipeline_request_from_args(
         af2_model_preset=str(args.get("af2_model_preset") or "auto"),
         af2_db_preset=str(args.get("af2_db_preset") or "full_dbs"),
         af2_max_template_date=str(args.get("af2_max_template_date") or "2020-05-14"),
-        af2_extra_flags=(
-            str(args.get("af2_extra_flags")) if args.get("af2_extra_flags") else None
+        af2_extra_flags=require_safe_cli_args(
+            args.get("af2_extra_flags"), field="af2_extra_flags"
         ),
         af2_provider=af2_provider,
         af2_plddt_cutoff=_as_float(args.get("af2_plddt_cutoff"), 85.0),
@@ -8088,10 +8147,8 @@ def pipeline_request_from_args(
             else None
         ),
         relax_nstruct=max(1, _as_int(args.get("relax_nstruct"), 1)),
-        relax_extra_flags=(
-            str(args.get("relax_extra_flags"))
-            if args.get("relax_extra_flags")
-            else None
+        relax_extra_flags=require_safe_cli_args(
+            args.get("relax_extra_flags"), field="relax_extra_flags"
         ),
         mmseqs_target_db=str(args.get("mmseqs_target_db") or "uniref90"),
         mmseqs_max_seqs=_as_int(args.get("mmseqs_max_seqs"), 3000),
@@ -10262,22 +10319,22 @@ class ToolDispatcher:
             if not isinstance(plan, dict):
                 return {"error": "plan must be an object"}
             return run_council(plan, getattr(self.runner, "gemini", None),
-                               output_root=self.runner.output_root)
+                               output_root=_council_root(self.runner, arguments))
 
         if name == "pipeline.list_council_skills":
             from .plan_council import list_council_skills
-            return list_council_skills(self.runner.output_root)
+            return list_council_skills(_council_root(self.runner, arguments))
 
         if name == "pipeline.save_council_skill":
             from .plan_council import save_council_skill
             return save_council_skill(str(arguments.get("expert_id") or ""),
                                       str(arguments.get("charter") or ""),
-                                      self.runner.output_root)
+                                      _council_root(self.runner, arguments))
 
         if name == "pipeline.reset_council_skill":
             from .plan_council import reset_council_skill
             return reset_council_skill(str(arguments.get("expert_id") or ""),
-                                       self.runner.output_root)
+                                       _council_root(self.runner, arguments))
 
         if name == "pipeline.allocation_next_action":
             from .allocation import allocation_next_action
@@ -10513,6 +10570,7 @@ class ToolDispatcher:
                     query=_as_text(arguments.get("query")).strip() or None,
                     include_subruns=_as_bool(arguments.get("include_subruns"), False),
                     include_cath=_as_bool(arguments.get("include_cath"), False),
+                    visible=lambda name: run_visible(_caller(arguments), name),
                 )
             }
 

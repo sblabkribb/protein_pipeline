@@ -13,14 +13,21 @@ from typing import Any
 from urllib.parse import quote
 from urllib.parse import unquote
 from urllib.parse import urlencode
+from urllib.parse import urlparse
 import zipfile
 
 from . import mcp_skills
+from .access import nested_prefixes
+from .access import require_run_access
+from .access import require_run_arguments
+from .access import run_visible
 from .storage import new_run_id
 from .storage import resolve_run_path
 from .auth import AuthError
 from .auth import load_auth_manager
 from .auth import safe_run_prefix
+from .login_throttle import LoginThrottle
+from .net_guard import public_error_text
 from .oidc import claims_from_oidc_token_data
 from .oidc import claims_to_user
 from .oidc import account_console_url
@@ -53,6 +60,7 @@ _AUTH = None
 _OIDC = None
 _SESSIONS = None
 _PAT_KEYS = None
+_LOGIN_THROTTLE = LoginThrottle()
 _ALLOW_ALL_ORIGINS = True
 _ALLOWED_ORIGINS: set[str] = set()
 _ADMIN_ONLY_TOOLS = {
@@ -117,22 +125,15 @@ _MCP_LIST_HIDDEN_TOOLS = {
     "chat.list_attachments",
 }
 
-_RUN_SCOPED_TOOLS = {
-    "pipeline.status",
-    "pipeline.list_artifacts",
-    "pipeline.read_artifact",
-    "pipeline.export_results_package",
-    "pipeline.save_workflow_session",
-    "pipeline.get_workflow_session",
-    "pipeline.delete_run",
-    "pipeline.cancel_run",
-    "pipeline.submit_feedback",
-    "pipeline.list_feedback",
-    "pipeline.submit_experiment",
-    "pipeline.list_experiments",
-    "pipeline.generate_report",
-    "pipeline.save_report",
-    "pipeline.get_report",
+# Tools that start a run. Their run_id names something new, so it is put under
+# the caller's prefix; every other tool may only name runs the caller owns.
+_RUN_CREATING_TOOLS = {
+    "pipeline.run",
+    "pipeline.run_from_prompt",
+    "pipeline.af2_predict",
+    "pipeline.run_af2",
+    "pipeline.diffdock",
+    "pipeline.run_diffdock",
 }
 
 
@@ -200,12 +201,44 @@ class Handler(BaseHTTPRequestHandler):
         if allow_origin:
             self.send_header("Access-Control-Allow-Origin", str(origin))
             self.send_header("Vary", "Origin")
-            self.send_header("Access-Control-Allow-Credentials", "true")
+            # Credentials only for origins that were named. With "*" any site
+            # could otherwise read responses as the signed-in user.
+            if not _ALLOW_ALL_ORIGINS:
+                self.send_header("Access-Control-Allow-Credentials", "true")
         elif _ALLOW_ALL_ORIGINS:
             self.send_header("Access-Control-Allow-Origin", "*")
         self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
         self.send_header("Access-Control-Allow-Headers", "Content-Type, Authorization")
         self.send_header("Access-Control-Max-Age", "600")
+        self.send_header("X-Content-Type-Options", "nosniff")
+
+    def _client_address(self) -> str:
+        # The reverse proxy appends the address it saw, so only the last entry
+        # is trustworthy; earlier ones are whatever the client sent.
+        forwarded = str(self.headers.get("X-Forwarded-For") or "").split(",")[-1].strip()
+        if forwarded:
+            return forwarded
+        return str((getattr(self, "client_address", None) or ("",))[0])
+
+    def _cross_site_post(self) -> bool:
+        """True when a browser sent this POST from a site we do not serve.
+
+        Requests without an Origin come from non-browser clients, and a bearer
+        token is never attached by the browser on its own.
+        """
+        origin = str(self.headers.get("Origin") or "").strip()
+        if not origin or str(self.headers.get("Authorization") or "").startswith("Bearer "):
+            return False
+        if not _ALLOW_ALL_ORIGINS and origin in _ALLOWED_ORIGINS:
+            return False
+        host = str(self.headers.get("X-Forwarded-Host") or self.headers.get("Host") or "")
+        host = host.split(",", 1)[0].strip().lower()
+        netloc = urlparse(origin).netloc.lower()
+        if netloc and netloc == host:
+            return False
+        name = (urlparse(origin).hostname or "").lower()
+        local = {"localhost", "127.0.0.1", "::1"}
+        return not (name in local and (urlparse(f"//{host}").hostname or "") in local)
 
     def _json(
         self,
@@ -488,7 +521,8 @@ class Handler(BaseHTTPRequestHandler):
             if pat_store is not None and looks_like_pat(token):
                 pat_user = pat_store.verify(token)
                 if pat_user is not None:
-                    return pat_user
+                    return self._current_account(pat_user)
+                return None
             auth = self.auth
             if auth is not None and getattr(auth, "enabled", False):
                 user = auth.verify_token(token)
@@ -508,8 +542,25 @@ class Handler(BaseHTTPRequestHandler):
             if user is not None:
                 if str(user.get("auth_type") or "") == "oidc":
                     return self._apply_external_user_policy(user)
-                return user
+                return self._current_account(user)
         return None
+
+    def _current_account(self, user: dict[str, Any]) -> dict[str, Any] | None:
+        """Apply the account's present role and status to an older credential.
+
+        Keys and local sessions remember the role they were issued with. The
+        account may have been demoted, disabled or removed since then.
+        """
+        auth = self.auth
+        if auth is None or not getattr(auth, "enabled", False) or not hasattr(auth, "lookup"):
+            return user
+        current = auth.lookup(str(user.get("username") or ""))
+        if current is None:
+            return None
+        role = str(user.get("role") or "user")
+        if role != str(current.get("role") or "user") and role != "user":
+            role = str(current.get("role") or "user")
+        return {**user, "role": role, "status": current.get("status")}
 
     def _approval_required(self) -> bool:
         return _env_true("PIPELINE_OIDC_APPROVAL_REQUIRED") or _env_true("PIPELINE_USER_APPROVAL_REQUIRED")
@@ -542,8 +593,19 @@ class Handler(BaseHTTPRequestHandler):
             return "user"
         raise AuthError("scope must be one of: global, user")
 
-    def _user_context(self, user: dict[str, Any] | None) -> dict[str, str]:
+    def _access_user(self, user: dict[str, Any] | None) -> dict[str, Any] | None:
+        """The user plus what is needed to tell their runs from other people's."""
+        if user is None or self._is_admin(user):
+            return user
+        accounts = getattr(self.auth, "users", None)
+        names = list(accounts) if isinstance(accounts, dict) else []
+        nested = nested_prefixes(str(user.get("username") or "user"), names)
+        return {**user, "nested_run_prefixes": nested}
+
+    def _user_context(self, user: dict[str, Any] | None) -> dict[str, Any]:
+        nested = (self._access_user(user) or {}).get("nested_run_prefixes")
         return {
+            **({"nested_run_prefixes": nested} if nested else {}),
             "username": str((user or {}).get("username") or ""),
             "role": str((user or {}).get("role") or ""),
             "run_prefix": safe_run_prefix(str((user or {}).get("username") or "user")),
@@ -560,9 +622,11 @@ class Handler(BaseHTTPRequestHandler):
     def _user_is_approved(self, user: dict[str, Any] | None) -> bool:
         if user is None:
             return True
+        status = str(user.get("status") or "approved").strip().lower()
+        if status == "disabled":
+            return False
         if self._is_admin(user):
             return True
-        status = str(user.get("status") or "approved").strip().lower()
         return status in {"", "approved", "active"}
 
     def _require_auth(self) -> dict[str, Any] | None:
@@ -581,11 +645,7 @@ class Handler(BaseHTTPRequestHandler):
         return user
 
     def _enforce_run_access(self, user: dict[str, Any] | None, run_id: str) -> None:
-        if user is None or self._is_admin(user):
-            return
-        prefix = safe_run_prefix(str(user.get("username") or "user")) + "_"
-        if not str(run_id or "").startswith(prefix):
-            raise AuthError("run_id not allowed for this user")
+        require_run_access(self._access_user(user), run_id)
 
     def _normalize_scoped_run_id(self, user: dict[str, Any] | None, run_id: str) -> str:
         raw = str(run_id or "").strip()
@@ -643,11 +703,7 @@ class Handler(BaseHTTPRequestHandler):
             and not self._can_manage_models(user)
         ):
             raise AuthError("model manager required")
-        if name in _RUN_SCOPED_TOOLS:
-            run_id = str(arguments.get("run_id") or "")
-            if run_id:
-                self._enforce_run_access(user, run_id)
-        if name in {"pipeline.run", "pipeline.run_from_prompt"} and user is not None and not self._is_admin(user):
+        if name in _RUN_CREATING_TOOLS and user is not None and not self._is_admin(user):
             prefix = safe_run_prefix(str(user.get("username") or "user"))
             run_id = arguments.get("run_id")
             if run_id:
@@ -656,6 +712,7 @@ class Handler(BaseHTTPRequestHandler):
                 self._enforce_run_access(user, normalized_run_id)
             else:
                 arguments["run_id"] = new_run_id(prefix)
+        require_run_arguments(self._access_user(user), arguments)
         if name in {
             "pipeline.run",
             "pipeline.preflight",
@@ -678,14 +735,23 @@ class Handler(BaseHTTPRequestHandler):
             "pipeline.model_provider_list",
             "pipeline.model_provider_update",
             "pipeline.model_provider_health",
+            "pipeline.agent_chat",
+            "pipeline.compare_runs",
+            "pipeline.list_runs",
+            "pipeline.plan_council",
+            "pipeline.list_council_skills",
+            "pipeline.save_council_skill",
+            "pipeline.reset_council_skill",
+            "chat.send",
+            "chat.list_attachments",
         } and user is not None:
             arguments["user"] = self._user_context(user)
         out = self._dispatcher_for_tool(user, name).call_tool(name, arguments)
         if name == "pipeline.list_runs" and user is not None and not self._is_admin(user):
-            prefix = safe_run_prefix(str(user.get("username") or "user")) + "_"
+            viewer = self._access_user(user)
             runs = out.get("runs") if isinstance(out, dict) else None
             if isinstance(runs, list):
-                out["runs"] = [r for r in runs if str(r).startswith(prefix)]
+                out["runs"] = [r for r in runs if run_visible(viewer, r)]
         self._attach_run_ui_url(name, out)
         return out
 
@@ -877,7 +943,6 @@ class Handler(BaseHTTPRequestHandler):
                 {
                     "ok": False,
                     "error": "model registration skill directory not found",
-                    "path": str(root),
                 },
             )
             return
@@ -917,7 +982,6 @@ class Handler(BaseHTTPRequestHandler):
                 {
                     "ok": False,
                     "error": "pipeline skill directory not found",
-                    "path": str(root),
                 },
             )
             return
@@ -1123,11 +1187,11 @@ class Handler(BaseHTTPRequestHandler):
                 )
             return self._mcp_error(request_id, -32601, f"Method not found: {method}")
         except ValueError as exc:
-            return self._mcp_error(request_id, -32602, str(exc))
+            return self._mcp_error(request_id, -32602, public_error_text(exc))
         except AuthError as exc:
             return self._mcp_error(request_id, -32000, str(exc))
         except Exception as exc:  # noqa: BLE001
-            return self._mcp_error(request_id, -32000, "Internal server error", data={"detail": str(exc)})
+            return self._mcp_error(request_id, -32000, "Internal server error", data={"detail": public_error_text(exc)})
 
     def do_OPTIONS(self) -> None:  # noqa: N802
         self._drain_request_body()
@@ -1145,6 +1209,7 @@ class Handler(BaseHTTPRequestHandler):
                 discovery = get_oidc_discovery(self.oidc)
                 authorization_endpoint = str(discovery.get("authorization_endpoint") or "")
             except Exception:
+                discovery = {}
                 authorization_endpoint = ""
             self._json(
                 200,
@@ -1190,6 +1255,9 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self) -> None:  # noqa: N802
         try:
             route_path = self._route_path()
+            if self._cross_site_post():
+                self._json(403, {"ok": False, "error": "cross-site request refused"})
+                return
             if route_path == "/auth/login":
                 auth = self.auth
                 if auth is None or not getattr(auth, "enabled", False):
@@ -1198,10 +1266,21 @@ class Handler(BaseHTTPRequestHandler):
                 body = self._read_json()
                 username = str(body.get("username") or "")
                 password = str(body.get("password") or "")
+                client = self._client_address()
+                wait_s = _LOGIN_THROTTLE.retry_after(client, username)
+                if wait_s:
+                    self._json(
+                        429,
+                        {"ok": False, "error": "too many failed sign-ins; try again later"},
+                        extra_headers=[("Retry-After", str(wait_s))],
+                    )
+                    return
                 result = auth.authenticate(username, password)
                 if result is None:
+                    _LOGIN_THROTTLE.failed(client, username)
                     self._json(401, {"ok": False, "error": "invalid credentials"})
                     return
+                _LOGIN_THROTTLE.succeeded(client, username)
                 extra_headers = None
                 manager = self.sessions
                 user = result.get("user") if isinstance(result, dict) else None
@@ -1364,7 +1443,7 @@ class Handler(BaseHTTPRequestHandler):
         except Exception as exc:
             self.log_error("error handling %s: %s", self.path, exc)
             status = 403 if isinstance(exc, AuthError) else 400
-            self._json(status, {"ok": False, "error": str(exc)})
+            self._json(status, {"ok": False, "error": public_error_text(exc)})
 
 
 def _bootstrap_queue_durations(runner) -> None:

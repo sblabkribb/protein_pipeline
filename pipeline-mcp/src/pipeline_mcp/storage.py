@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from collections.abc import Callable
 import json
 import os
 from pathlib import Path
@@ -205,6 +206,7 @@ def list_runs(
     include_subruns: bool = False,
     include_cath: bool = False,
     query: str | None = None,
+    visible: Callable[[str], bool] | None = None,
 ) -> list[str]:
     root = Path(output_root).resolve()
     if not root.exists():
@@ -222,6 +224,10 @@ def list_runs(
         if not include_cath and _CATH_RUN_RE.search(name):
             continue
         if clean_query and clean_query not in name.lower():
+            continue
+        # Before the limit: filtering afterwards would hide a user's own runs
+        # whenever other people's are newer.
+        if visible is not None and not visible(name):
             continue
         try:
             mtime = p.stat().st_mtime

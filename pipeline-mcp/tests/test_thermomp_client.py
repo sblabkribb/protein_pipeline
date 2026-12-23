@@ -25,7 +25,7 @@ class _Response:
 def test_thermomp_client_sends_pdb_and_mutations_and_parses_output(monkeypatch):
     calls: list[dict] = []
 
-    def fake_post(url, headers=None, json=None, timeout=None):  # type: ignore[no-untyped-def]
+    def fake_post(url, headers=None, json=None, timeout=None, **_kwargs):  # type: ignore[no-untyped-def]
         json_module.dumps(json)
         calls.append({"url": url, "body": json})
         return _Response(
@@ -72,11 +72,11 @@ def test_thermomp_client_requires_pdb_text():
 def test_runpod_client_uses_api_base_for_job_urls(monkeypatch):
     urls: list[str] = []
 
-    def fake_post(url, headers=None, json=None, timeout=None, verify=None):  # type: ignore[no-untyped-def]
+    def fake_post(url, headers=None, json=None, timeout=None, verify=None, **_kwargs):  # type: ignore[no-untyped-def]
         urls.append(url)
         return _Response({"id": "job-1", "status": "PENDING"})
 
-    def fake_get(url, headers=None, timeout=None, verify=None):  # type: ignore[no-untyped-def]
+    def fake_get(url, headers=None, timeout=None, verify=None, **_kwargs):  # type: ignore[no-untyped-def]
         urls.append(url)
         return _Response({"id": "job-1", "status": "COMPLETED", "output": {"ok": True}})
 
@@ -94,7 +94,7 @@ def test_runpod_client_uses_api_base_for_job_urls(monkeypatch):
 def test_runpod_client_falls_back_to_official_api(monkeypatch):
     urls: list[str] = []
 
-    def fake_get(url, headers=None, timeout=None, verify=None):  # type: ignore[no-untyped-def]
+    def fake_get(url, headers=None, timeout=None, verify=None, **_kwargs):  # type: ignore[no-untyped-def]
         urls.append(url)
         return _Response({"status": {"workers": []}})
 
@@ -107,7 +107,7 @@ def test_runpod_client_env_base_wins_over_official(monkeypatch):
     urls: list[str] = []
     monkeypatch.setenv("RUNPOD_API_BASE", "https://gateway.example/v2")
 
-    def fake_post(url, headers=None, json=None, timeout=None, verify=None):  # type: ignore[no-untyped-def]
+    def fake_post(url, headers=None, json=None, timeout=None, verify=None, **_kwargs):  # type: ignore[no-untyped-def]
         urls.append(url)
         return _Response({"id": "job-2"})
 

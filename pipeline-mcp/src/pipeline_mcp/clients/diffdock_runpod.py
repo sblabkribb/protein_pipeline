@@ -7,6 +7,10 @@ import zipfile
 from typing import Any
 from collections.abc import Callable
 
+from ..net_guard import require_safe_cli_args
+from ..net_guard import require_safe_config_path
+from ..net_guard import require_single_line
+from ..net_guard import safe_file_stem
 from .runpod import RunPodClient
 
 
@@ -49,6 +53,14 @@ class DiffDockRunPodClient:
             raise ValueError("DiffDock requires protein_pdb text")
         if not (ligand_smiles or ligand_sdf):
             raise ValueError("DiffDock requires ligand_smiles or ligand_sdf")
+
+        # The worker runs `cmd`, so nothing in it may carry shell syntax.
+        complex_name = safe_file_stem(complex_name, default="complex")
+        config = require_safe_config_path(config, field="diffdock_config")
+        out_dir = require_safe_config_path(out_dir, field="out_dir")
+        extra_args = require_safe_cli_args(extra_args, field="diffdock_extra_args")
+        if ligand_smiles:
+            ligand_smiles = require_single_line(ligand_smiles, field="ligand_smiles")
 
         protein_name = f"{complex_name}.pdb"
         ligand_name = f"{complex_name}.sdf"

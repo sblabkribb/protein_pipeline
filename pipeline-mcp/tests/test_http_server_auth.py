@@ -748,7 +748,7 @@ def test_client_supplied_user_is_dropped_for_tools_that_do_not_inject_one(monkey
     handler, calls = _recording_handler(monkeypatch)
     handler._call_tool_for_user(
         {"username": "alice", "role": "user"},
-        "pipeline.list_runs",
+        "pipeline.search_literature",
         {"user": {"username": "x", "role": "admin"}},
     )
     assert "user" not in calls[0][1]

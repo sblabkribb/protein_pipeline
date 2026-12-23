@@ -122,6 +122,7 @@ class LocalHTTPESMEmbeddingClient:
             json=payload,
             headers=headers,
             timeout=float(self.timeout_s),
+            allow_redirects=False,
         )
         response.raise_for_status()
         output = response.json()
