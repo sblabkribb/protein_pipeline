@@ -8,6 +8,7 @@ from dataclasses import MISSING
 from dataclasses import asdict
 from dataclasses import dataclass
 from dataclasses import fields
+from dataclasses import replace
 import base64
 import hashlib
 import io
@@ -46,6 +47,9 @@ from .bio.fasta import to_fasta
 from .bio.ligand_text import normalize_diffdock_ligand_inputs
 from .bio.alignment import global_alignment_mapping
 from .bio.pdb import ca_rmsd
+from .bio.pdb import graft_ligand
+from .clients.placer import DEFAULT_PRMSD_CUTOFF
+from .clients.placer import summarize as placer_summarize
 from .bio.pdb import dssp_non_loop_positions_by_chain
 from .bio.pdb import ligand_atoms_present
 from .bio.pdb import ligand_proximity_mask
@@ -3722,6 +3726,165 @@ def _ca_rmsd_common_frame(
     return (
         float(value) if isinstance(value, (int, float)) else None
     ), frame
+
+
+def _placer_candidate_ids(tier: TierResult, *, limit: int) -> list[str]:
+    """The candidates of one tier worth scoring, best-selected first.
+
+    Relax narrows the AF2 selection further, so when it ran its list is the one
+    the run stands behind. Nothing selected means nothing to score: the stage
+    checks what the pipeline chose, not everything it tried.
+    """
+    for ids in (tier.relax_selected_ids, tier.af2_selected_ids):
+        chosen = [str(seq_id) for seq_id in (ids or []) if str(seq_id).strip()]
+        if chosen:
+            return chosen[:limit] if limit > 0 else chosen
+    return []
+
+
+def _placer_ligand_resname(pdb_text: str) -> str:
+    """The residue name PLACER should place, read back off the grafted file."""
+    for raw in pdb_text.splitlines():
+        if raw[:6].strip().upper() == "HETATM":
+            name = raw[17:20].strip().upper()
+            if name:
+                return name
+    return ""
+
+
+def _run_placer_validation(
+    *,
+    placer_client: Any,
+    paths: Any,
+    tier_results: list[TierResult],
+    request: PipelineRequest,
+    target_pdb_text: str,
+    design_chains: list[str] | None,
+) -> tuple[list[TierResult], str | None]:
+    """Score how well each selected design holds the target's ligand.
+
+    AF2 predicts the protein alone, so the ligand is carried over from
+    ``target_pdb`` by superposing that structure onto the model. What comes back
+    is PLACER's own confidence in the site, not a comparison against a measured
+    pose: ``prmsd`` below the cutoff means the model is sure where the ligand
+    sits, which is the question a designed binding site raises.
+
+    Returns the tiers with their PLACER results attached, and an error string
+    when the stage could not run at all. A candidate that fails on its own is
+    recorded with its reason and does not stop the others.
+    """
+    if placer_client is None:
+        return tier_results, (
+            "PLACER is not configured; set an http_api provider for the model key 'placer'"
+        )
+    if not target_pdb_text.strip():
+        return tier_results, "placer_validate needs target_pdb, which this run does not have"
+
+    placer_dir = _ensure_dir(Path(paths.root) / "placer")
+    budget = int(request.placer_max_candidates or 0)
+    remaining = budget if budget > 0 else -1
+    cutoff = float(request.placer_prmsd_cutoff or DEFAULT_PRMSD_CUTOFF)
+    updated: list[TierResult] = []
+    scored_any = False
+
+    for tier in tier_results:
+        if remaining == 0:
+            updated.append(tier)
+            continue
+        candidate_ids = _placer_candidate_ids(
+            tier, limit=remaining if remaining > 0 else 0
+        )
+        af2_dir = Path(tier.af2_dir) if tier.af2_dir else None
+        candidates: list[dict[str, Any]] = []
+        for seq_id in candidate_ids:
+            entry: dict[str, Any] = {"id": seq_id}
+            model_path = (
+                (af2_dir / _safe_id(seq_id) / "ranked_0.pdb") if af2_dir else None
+            )
+            if model_path is None or not model_path.exists():
+                entry["error"] = "no AF2 model for this candidate"
+                candidates.append(entry)
+                continue
+            try:
+                model_text = model_path.read_text(encoding="utf-8")
+            except OSError as exc:
+                entry["error"] = f"could not read the AF2 model: {exc}"
+                candidates.append(entry)
+                continue
+            grafted = graft_ligand(
+                model_text,
+                target_pdb_text,
+                chains=design_chains,
+                ligand_resnames=(
+                    [request.placer_ligand.split("-")[-2]]
+                    if request.placer_ligand.count("-") >= 2
+                    else ([request.placer_ligand] if request.placer_ligand else None)
+                )
+                or request.ligand_resnames,
+                ligand_atom_chains=request.ligand_atom_chains,
+            )
+            if grafted is None:
+                entry["error"] = (
+                    "could not place the target's ligand on this model; "
+                    "target_pdb may hold no ligand, or the two structures could not be superposed"
+                )
+                candidates.append(entry)
+                continue
+            grafted_text, ligand_chain, atom_count = grafted
+            entry["ligand_chain"] = ligand_chain
+            entry["ligand_atom_count"] = atom_count
+            ligand_name = request.placer_ligand.strip() or _placer_ligand_resname(
+                grafted_text
+            )
+            try:
+                output = placer_client.place(
+                    pdb_text=grafted_text,
+                    pdb_name=_safe_id(seq_id),
+                    ligand=ligand_name,
+                    n_samples=int(request.placer_n_samples or 50),
+                    rerank=str(request.placer_rerank or "prmsd"),
+                    include_models=False,
+                )
+            except Exception as exc:  # the model's own wording is the useful part
+                entry["error"] = str(exc)
+                candidates.append(entry)
+                continue
+            entry["ligand"] = ligand_name
+            entry["summary"] = placer_summarize(output, prmsd_cutoff=cutoff)
+            entry["scores"] = output.get("scores")
+            scored_any = True
+            if remaining > 0:
+                remaining -= 1
+            candidates.append(entry)
+            if remaining == 0:
+                break
+
+        if not candidates:
+            updated.append(tier)
+            continue
+
+        scored = [c for c in candidates if isinstance(c.get("summary"), dict)]
+        trustworthy = [
+            c for c in scored if bool((c.get("summary") or {}).get("trustworthy"))
+        ]
+        payload: dict[str, object] = {
+            "prmsd_cutoff": cutoff,
+            "n_samples": int(request.placer_n_samples or 50),
+            "rerank": str(request.placer_rerank or "prmsd"),
+            "candidate_count": len(candidates),
+            "scored_count": len(scored),
+            "trustworthy_count": len(trustworthy),
+            "trustworthy_ids": [str(c["id"]) for c in trustworthy],
+            "candidates": candidates,
+        }
+        write_json(placer_dir / f"tier_{_safe_id(str(tier.tier))}.json", payload)
+        updated.append(replace(tier, placer=payload))
+
+    if not scored_any:
+        return updated, (
+            "PLACER scored no candidate; see the per-candidate reasons in placer/"
+        )
+    return updated, None
 
 
 def _af2_candidate_rmsd_metrics(
@@ -9782,6 +9945,7 @@ class PipelineRunner:
                             ),
                             relax_selected_ids=None,
                             novelty_tsv=novelty_by_tier.get(tier_str_local) or None,
+                            af2_dir=str(Path(ctx["tier_dir"]) / "af2"),
                         )
                     )
                 set_status(paths, stage="af2_pooled_tiers", state="completed")
@@ -12805,11 +12969,34 @@ class PipelineRunner:
                         af2_selected_ids=af2_selected_ids,
                         relax_selected_ids=relax_selected_ids,
                         novelty_tsv=novelty_tsv,
+                        af2_dir=str(af2_dir),
                     )
                 )
 
             if pooled_surrogate_contexts:
                 _run_pooled_tier_surrogate_triage(pooled_surrogate_contexts)
+
+            if request.placer_validate and not request.dry_run:
+                _ensure_not_cancelled(stage="placer")
+                set_status(paths, stage="placer", state="running")
+                try:
+                    tier_results, placer_error = _run_placer_validation(
+                        placer_client=self.placer,
+                        paths=paths,
+                        tier_results=tier_results,
+                        request=request,
+                        target_pdb_text=target_pdb_input_text,
+                        design_chains=list(request.design_chains or []) or None,
+                    )
+                except Exception as exc:  # validation runs last; it must not lose the run
+                    placer_error = f"PLACER validation failed: {exc}"
+                if placer_error:
+                    errors.append(placer_error)
+                    set_status(
+                        paths, stage="placer", state="completed", detail=placer_error
+                    )
+                else:
+                    set_status(paths, stage="placer", state="completed")
 
             _ensure_not_cancelled(stage="done")
             result = PipelineResult(

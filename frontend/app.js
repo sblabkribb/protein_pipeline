@@ -3396,6 +3396,14 @@ const I18N = {
     "question.soluprotCutoff.label": "SoluProt Cutoff",
     "question.soluprotCutoff.help": "Minimum SoluProt score required to pass filtering (default: 0.5).",
     "question.diffdockLigand.label": "DiffDock Ligand",
+    "question.placerLigandStage.label": "Ligand to place",
+    "question.placerLigandStage.help": "Residue name of the molecule to score, e.g. LDP. Leave it empty to use the ligand carried over from the target structure, which is what you want unless that structure holds more than one.",
+    "question.placerValidate.label": "Score the binding site with PLACER",
+    "question.placerValidate.help": "After the run selects its designs, place the target's ligand on each AF2 model and score how well the site holds it. The ligand is carried over from the target structure, so a target without one has nothing to score. Read prmsd: below the cutoff means PLACER is confident where the ligand sits.",
+    "choice.placerValidate.on": "Score with PLACER",
+    "choice.placerValidate.off": "Skip",
+    "question.placerMaxCandidates.label": "Designs to score",
+    "question.placerMaxCandidates.help": "How many selected designs PLACER scores at most. Each one is a separate call, so this is what the stage costs. 0 scores every selected design.",
     "question.placerLigand.label": "Ligand to place",
     "question.placerLigand.help": "Residue name of the molecule in the structure, e.g. LDP, or one with an index such as D-LDP-501. It must sit in a chain of its own. Left empty, PLACER picks a ligand at random each iteration and the scores mean nothing.",
     "question.placerSamples.label": "Models to sample",
@@ -5149,6 +5157,14 @@ const I18N = {
     "question.soluprotCutoff.label": "SoluProt 컷오프",
     "question.soluprotCutoff.help": "필터 통과로 간주할 최소 SoluProt 점수입니다. (기본값: 0.5)",
     "question.diffdockLigand.label": "DiffDock 리간드",
+    "question.placerLigandStage.label": "앉힐 리간드",
+    "question.placerLigandStage.help": "점수를 낼 분자의 잔기 이름입니다. 예: LDP. 비워 두면 표적 구조에서 가져온 리간드를 그대로 씁니다. 표적에 분자가 둘 이상 있을 때만 지정하면 됩니다.",
+    "question.placerValidate.label": "PLACER로 결합 부위 점수 내기",
+    "question.placerValidate.help": "실행이 설계를 선별한 뒤, 표적의 리간드를 각 AF2 모델에 앉혀 보고 그 자리가 리간드를 얼마나 잘 붙드는지 점수를 냅니다. 리간드는 표적 구조에서 가져오므로, 리간드가 없는 표적은 점수를 낼 수 없습니다. prmsd가 기준값보다 낮으면 PLACER가 리간드 위치를 확신한다는 뜻입니다.",
+    "choice.placerValidate.on": "PLACER로 점수 내기",
+    "choice.placerValidate.off": "건너뛰기",
+    "question.placerMaxCandidates.label": "점수를 낼 설계 수",
+    "question.placerMaxCandidates.help": "PLACER가 점수를 낼 선별 설계의 최대 개수입니다. 하나마다 호출이 따로 들어가므로 이 값이 곧 비용입니다. 0이면 선별된 설계를 모두 점수 냅니다.",
     "question.placerLigand.label": "앉힐 리간드",
     "question.placerLigand.help": "구조 안 분자의 잔기 이름입니다. 예: LDP, 또는 번호가 붙은 D-LDP-501. 그 분자는 반드시 별도 사슬에 있어야 합니다. 비워 두면 PLACER가 매 반복마다 리간드를 임의로 고르고, 그러면 점수가 아무 의미도 갖지 못합니다.",
     "question.placerSamples.label": "샘플링할 모델 수",
@@ -6058,11 +6074,16 @@ const SETUP_WORKFLOW_QUESTION_IDS = new Set([
   "bioemu_v2",
   "ligandmpnn_use",
   "relax_enabled",
+  "placer_validate",
   "af2_provider",
   "surrogate_triage_enabled",
   "surrogate_triage_scope",
 ]);
 const SETUP_CRITERIA_QUESTION_IDS = new Set([
+  "placer_ligand",
+  "placer_n_samples",
+  "placer_prmsd_cutoff",
+  "placer_max_candidates",
   "selected_tiers",
   "design_chains",
   "num_seq_per_tier",
@@ -9779,6 +9800,16 @@ const QUESTION_PRESETS = {
     questionKey: "question.soluprotCutoff.help",
     default: 0.5,
   },
+  placer_validate: {
+    labelKey: "question.placerValidate.label",
+    questionKey: "question.placerValidate.help",
+    default: false,
+  },
+  placer_max_candidates: {
+    labelKey: "question.placerMaxCandidates.label",
+    questionKey: "question.placerMaxCandidates.help",
+    default: 10,
+  },
   placer_ligand: {
     labelKey: "question.placerLigand.label",
     questionKey: "question.placerLigand.help",
@@ -9882,6 +9913,7 @@ function normalizeCompareRmsdScope(value) {
 
 const ANSWER_BOOL_KEYS = new Set([
   "ligandmpnn_use",
+  "placer_validate",
   "bioemu_v2",
   "dry_run",
   "force",
@@ -14314,6 +14346,40 @@ function buildManualPlan(mode) {
         required: false,
         default: false,
       },
+      {
+        id: "placer_validate",
+        labelKey: "question.placerValidate.label",
+        questionKey: "question.placerValidate.help",
+        required: false,
+        default: false,
+      },
+      {
+        id: "placer_ligand",
+        labelKey: "question.placerLigandStage.label",
+        questionKey: "question.placerLigandStage.help",
+        required: false,
+      },
+      {
+        id: "placer_n_samples",
+        labelKey: "question.placerSamples.label",
+        questionKey: "question.placerSamples.help",
+        required: false,
+        default: 50,
+      },
+      {
+        id: "placer_max_candidates",
+        labelKey: "question.placerMaxCandidates.label",
+        questionKey: "question.placerMaxCandidates.help",
+        required: false,
+        default: 10,
+      },
+      {
+        id: "placer_prmsd_cutoff",
+        labelKey: "question.placerCutoff.label",
+        questionKey: "question.placerCutoff.help",
+        required: false,
+        default: 2.0,
+      },
 
       {
         id: "selected_tiers",
@@ -16429,6 +16495,19 @@ function questionVisibleForCurrentState(question, normalizedQuestions = []) {
   ) {
     return bioemuRelevant;
   }
+  if (
+    id === "placer_ligand" ||
+    id === "placer_n_samples" ||
+    id === "placer_prmsd_cutoff" ||
+    id === "placer_max_candidates"
+  ) {
+    // Only when the site is going to be scored. In standalone PLACER mode the
+    // stage is the whole run, so the questions stand on their own there.
+    return (
+      String(state.answers.run_mode || "").trim() === "placer" ||
+      state.answers.placer_validate === true
+    );
+  }
   return true;
 }
 
@@ -18344,6 +18423,7 @@ function renderQuestions(questions) {
     "bioemu_use",
     "bioemu_v2",
     "ligandmpnn_use",
+    "placer_validate",
     "bioemu_filter_samples",
     "novelty_enabled",
     "relax_enabled",
@@ -18376,6 +18456,7 @@ function renderQuestions(questions) {
     "bioemu_use",
     "bioemu_v2",
     "ligandmpnn_use",
+    "placer_validate",
     "bioemu_filter_samples",
     "relax_enabled",
     "af2_provider",
@@ -19310,6 +19391,16 @@ function renderQuestions(questions) {
       onLabelKey: "choice.ligandmpnnUse.on",
       offLabelKey: "choice.ligandmpnnUse.off",
       rerender: false,
+    });
+
+    // PLACER scores the site the run ends up with, so the switch sits with the
+    // other engine choices even though the stage runs last.
+    renderBooleanField({
+      id: "placer_validate",
+      fallback: false,
+      onLabelKey: "choice.placerValidate.on",
+      offLabelKey: "choice.placerValidate.off",
+      rerender: true,
     });
 
     renderBooleanField({
@@ -21059,6 +21150,11 @@ function filterAnswersForMode(mode, answers) {
       "af2_provider",
       "novelty_enabled",
       "ligandmpnn_use",
+      "placer_validate",
+      "placer_ligand",
+      "placer_prmsd_cutoff",
+      "placer_n_samples",
+      "placer_max_candidates",
       "num_seq_per_tier",
       "selected_tiers",
       "start_from",
@@ -21112,6 +21208,11 @@ function filterAnswersForMode(mode, answers) {
       "relax_enabled",
       "af2_provider",
       "ligandmpnn_use",
+      "placer_validate",
+      "placer_ligand",
+      "placer_prmsd_cutoff",
+      "placer_n_samples",
+      "placer_max_candidates",
       "num_seq_per_tier",
       "selected_tiers",
       "bioemu_use",

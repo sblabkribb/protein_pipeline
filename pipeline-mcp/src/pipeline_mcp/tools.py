@@ -46,6 +46,8 @@ from .net_guard import require_safe_cli_args
 from .net_guard import require_safe_config_path
 from .net_guard import require_safe_env
 from .models import PipelineRequest
+from .clients.placer import DEFAULT_PRMSD_CUTOFF as PLACER_DEFAULT_PRMSD_CUTOFF
+from .clients.placer import RERANK as PLACER_RERANK
 from .models import SequenceRecord
 from .pipeline import PipelineRunner
 from .pipeline import PipelineCancelled
@@ -7972,6 +7974,13 @@ def pipeline_request_from_args(
         args.get("ligand_mask_use_original_target"), True
     )
     novelty_enabled = _as_bool(args.get("novelty_enabled"), True)
+    placer_validate = _as_bool(args.get("placer_validate"), False)
+    placer_rerank = str(args.get("placer_rerank") or "prmsd").strip() or "prmsd"
+    if placer_rerank not in PLACER_RERANK:
+        raise ValueError("placer_rerank must be one of " + ", ".join(PLACER_RERANK))
+    placer_n_samples = _as_int(args.get("placer_n_samples"), 50) or 50
+    if placer_n_samples < 1:
+        raise ValueError("placer_n_samples must be at least 1")
     surface_min_rel = _as_float(args.get("surface_min_rel"), 0.2)
     surface_min_abs = _as_float(args.get("surface_min_abs"), 10.0)
     pi_min = (
@@ -8166,6 +8175,14 @@ def pipeline_request_from_args(
         ),
         novelty_enabled=novelty_enabled,
         novelty_target_db=str(args.get("novelty_target_db") or "uniref90"),
+        placer_validate=placer_validate,
+        placer_ligand=str(args.get("placer_ligand") or "").strip(),
+        placer_n_samples=placer_n_samples,
+        placer_prmsd_cutoff=_as_float(
+            args.get("placer_prmsd_cutoff"), PLACER_DEFAULT_PRMSD_CUTOFF
+        ),
+        placer_rerank=placer_rerank,
+        placer_max_candidates=max(0, _as_int(args.get("placer_max_candidates"), 10)),
         msa_min_coverage=_as_float(args.get("msa_min_coverage"), 0.0),
         msa_min_identity=_as_float(args.get("msa_min_identity"), 0.0),
         query_pdb_min_identity=_as_float(args.get("query_pdb_min_identity"), 0.9),
@@ -8397,6 +8414,29 @@ def _pipeline_run_schema() -> dict[str, Any]:
             "mmseqs_use_gpu": {"type": "boolean"},
             "novelty_enabled": {"type": "boolean"},
             "novelty_target_db": {"type": "string"},
+            "placer_validate": {
+                "type": "boolean",
+                "description": (
+                    "Score the selected designs with PLACER at the end of the run. "
+                    "The ligand is carried over from target_pdb onto each AF2 model, "
+                    "so a target without a ligand has nothing to score. Read prmsd: "
+                    "below the cutoff means PLACER is confident where the ligand sits."
+                ),
+            },
+            "placer_ligand": {
+                "type": "string",
+                "description": (
+                    "Residue name of the molecule to place, e.g. LDP. Empty reads it "
+                    "off the ligand carried over from target_pdb."
+                ),
+            },
+            "placer_n_samples": {"type": "integer"},
+            "placer_prmsd_cutoff": {"type": "number"},
+            "placer_rerank": {"type": "string", "enum": list(PLACER_RERANK)},
+            "placer_max_candidates": {
+                "type": "integer",
+                "description": "How many selected designs to score at most. 0 means every one.",
+            },
             "msa_min_coverage": {"type": "number"},
             "msa_min_identity": {"type": "number"},
             "query_pdb_min_identity": {"type": "number"},

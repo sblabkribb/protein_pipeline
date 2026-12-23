@@ -176,6 +176,19 @@ class PipelineRequest:
     novelty_enabled: bool = False
     novelty_target_db: str = "uniref90"
 
+    # PLACER scores how well a designed site holds its ligand. It runs at the
+    # end, on the candidates the run selected, because it needs a folded model;
+    # the ligand is carried over from target_pdb, so a target without one has
+    # nothing to score.
+    placer_validate: bool = False
+    placer_ligand: str = ""
+    placer_n_samples: int = 50
+    placer_prmsd_cutoff: float = 2.0
+    placer_rerank: str = "prmsd"
+    # Each candidate costs a PLACER call, so the default scores a handful rather
+    # than every selected design. 0 means no limit.
+    placer_max_candidates: int = 10
+
     msa_min_coverage: float = 0.0
     msa_min_identity: float = 0.0
 
@@ -212,6 +225,8 @@ class TierResult:
     af2_selected_ids: list[str] | None = None
     relax_selected_ids: list[str] | None = None
     novelty_tsv: str | None = None
+    af2_dir: str | None = None
+    placer: dict[str, object] | None = None
 
 
 @dataclass(frozen=True)

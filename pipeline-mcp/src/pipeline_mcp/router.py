@@ -56,6 +56,7 @@ _PROMPT_BOOL_KEYS = {
     "bioemu_use",
     "ligand_mask_use_original_target",
     "surrogate_triage_enabled",
+    "placer_validate",
 }
 _PROMPT_INT_KEYS = {
     "num_seq_per_tier",
@@ -76,6 +77,8 @@ _PROMPT_INT_KEYS = {
     "surrogate_triage_top_k",
     "conservation_cluster_cov_mode",
     "conservation_cluster_kmer_per_seq",
+    "placer_n_samples",
+    "placer_max_candidates",
 }
 _PROMPT_FLOAT_KEYS = {
     "sampling_temp",
@@ -95,6 +98,7 @@ _PROMPT_FLOAT_KEYS = {
     "bioemu_target_rmsd_cutoff",
     "pi_min",
     "pi_max",
+    "placer_prmsd_cutoff",
 }
 _PROMPT_LIST_STR_KEYS = {
     "design_chains",
@@ -131,6 +135,8 @@ _PROMPT_ALLOWED_KEYS = (
         "bioemu_sequence",
         "bioemu_model_name",
         "bioemu_v2",
+        "placer_ligand",
+        "placer_rerank",
         "diffdock_ligand_smiles",
         "diffdock_ligand_sdf",
         "diffdock_config",

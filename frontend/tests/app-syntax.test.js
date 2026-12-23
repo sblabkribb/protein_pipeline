@@ -560,3 +560,29 @@ test("copilot usage reply follows the active Home tab", async () => {
   assert.doesNotMatch(text, /Analyze에서는/);
   assert.doesNotMatch(text, /Hit List/);
 });
+
+test("the PLACER validation switch is offered with the other engine choices", () => {
+  const source = readFileSync(new URL("../app.js", import.meta.url), "utf8");
+
+  assert.match(source, /SETUP_WORKFLOW_QUESTION_IDS[\s\S]{0,400}"placer_validate"/);
+  assert.match(source, /onLabelKey: "choice\.placerValidate\.on"/);
+  // Its parameters follow the switch rather than standing on their own.
+  assert.match(source, /state\.answers\.placer_validate === true/);
+  for (const key of [
+    "placer_validate",
+    "placer_ligand",
+    "placer_prmsd_cutoff",
+    "placer_n_samples",
+    "placer_max_candidates",
+  ]) {
+    assert.match(source, new RegExp(`pipeline: \\[[\\s\\S]*?"${key}"[\\s\\S]*?\\],`));
+  }
+});
+
+test("both languages describe the PLACER validation stage", () => {
+  const source = readFileSync(new URL("../app.js", import.meta.url), "utf8");
+
+  assert.equal(source.match(/"question\.placerValidate\.label":/g)?.length, 2);
+  assert.equal(source.match(/"question\.placerMaxCandidates\.help":/g)?.length, 2);
+  assert.match(source, /"choice\.placerValidate\.on": "PLACER로 점수 내기"/);
+});

@@ -1080,3 +1080,219 @@ def surface_positions_by_chain(
         if surface_positions:
             surface[chain_id] = sorted(set(surface_positions))
     return surface, sasa_by_chain
+
+
+def _ca_list_by_chain(
+    pdb_text: str, *, chains: list[str] | None = None
+) -> dict[str, list[tuple[tuple[int, str], tuple[float, float, float]]]]:
+    """CA atoms per chain, kept in the order they appear in the file."""
+    residues = residues_by_chain(pdb_text, only_atom_records=True)
+    chain_set = set(chains) if chains is not None else None
+    out: dict[str, list[tuple[tuple[int, str], tuple[float, float, float]]]] = {}
+    for chain_id, res_list in residues.items():
+        if chain_set is not None and chain_id not in chain_set:
+            continue
+        items: list[tuple[tuple[int, str], tuple[float, float, float]]] = []
+        for res in res_list:
+            for atom in res.atoms:
+                if atom.atom_name.strip().upper() == "CA":
+                    items.append(((res.resseq, res.icode), (atom.x, atom.y, atom.z)))
+                    break
+        if items:
+            out[chain_id] = items
+    return out
+
+
+def superpose_transform(
+    reference_pdb: str,
+    mobile_pdb: str,
+    *,
+    chains: list[str] | None = None,
+) -> tuple[list[list[float]], tuple[float, float, float], tuple[float, float, float]] | None:
+    """The rigid motion that lays the mobile structure over the reference one.
+
+    Returns ``(rotation, reference_centroid, mobile_centroid)``; a mobile point
+    ``p`` moves to ``rotation @ (p - mobile_centroid) + reference_centroid``.
+    This is the same superposition :func:`ca_rmsd` scores, exposed so that other
+    atoms of the mobile structure -- a ligand, say -- can be carried along.
+
+    CA atoms are paired by residue number when both sides use one numbering, and
+    positionally, in file order, when the two chains hold the same number of
+    residues but number them differently. A prediction numbered from 1 against a
+    crystal structure that starts at residue 8 is the ordinary case here, and
+    pairing it by residue number would align it seven residues out of frame.
+    """
+    ref_lists = _ca_list_by_chain(reference_pdb, chains=chains)
+    mob_lists = _ca_list_by_chain(mobile_pdb, chains=chains)
+    chain_order = chains or sorted(set(ref_lists) & set(mob_lists))
+    ref: list[tuple[float, float, float]] = []
+    mob: list[tuple[float, float, float]] = []
+    for chain_id in chain_order:
+        ref_chain = ref_lists.get(chain_id) or []
+        mob_chain = mob_lists.get(chain_id) or []
+        if not ref_chain or not mob_chain:
+            continue
+        shared = sorted({idx for idx, _ in ref_chain} & {idx for idx, _ in mob_chain})
+        if len(shared) >= 3:
+            ref_by_idx = dict(ref_chain)
+            mob_by_idx = dict(mob_chain)
+            for idx in shared:
+                ref.append(ref_by_idx[idx])
+                mob.append(mob_by_idx[idx])
+        elif len(ref_chain) == len(mob_chain):
+            for (_, ref_xyz), (_, mob_xyz) in zip(ref_chain, mob_chain):
+                ref.append(ref_xyz)
+                mob.append(mob_xyz)
+    # Three matched atoms are the least that fixes a rotation in space.
+    if len(ref) < 3:
+        return None
+    ref_center = _centroid(ref)
+    mob_center = _centroid(mob)
+    ref_c = _center_coords(ref, ref_center)
+    mob_c = _center_coords(mob, mob_center)
+    rot = _kabsch_rotation(mob_c, ref_c)
+    if rot is None:
+        cov = _covariance_matrix(mob_c, ref_c)
+        quat = _quat_from_covariance(cov)
+        if quat is None:
+            return None
+        rot = _rotation_from_quat(quat)
+    return rot, ref_center, mob_center
+
+
+def _kabsch_rotation(
+    mobile_centered: list[tuple[float, float, float]],
+    reference_centered: list[tuple[float, float, float]],
+) -> list[list[float]] | None:
+    """The rotation that best lays mobile over reference, by SVD.
+
+    The quaternion routine next door reaches the same answer by power iteration,
+    which converges slowly when a structure is close to flat or to a straight
+    line, and that error moves a grafted ligand by angstroms. Here the answer is
+    exact, so this path is preferred and the iteration is kept as the fallback
+    for an environment without numpy.
+    """
+    try:
+        np = _require_numpy()
+    except RuntimeError:  # pragma: no cover - numpy ships with the service
+        return None
+    mob = np.asarray(mobile_centered, dtype=float)
+    ref = np.asarray(reference_centered, dtype=float)
+    if mob.shape != ref.shape or mob.ndim != 2 or mob.shape[0] < 3:
+        return None
+    u, _s, vt = np.linalg.svd(mob.T @ ref)
+    # A reflection fits the points just as closely but turns the structure
+    # inside out, so the smallest singular direction is flipped instead.
+    sign = 1.0 if float(np.linalg.det(vt.T @ u.T)) >= 0.0 else -1.0
+    correction = np.diag([1.0, 1.0, sign])
+    rot = vt.T @ correction @ u.T
+    return [[float(value) for value in row] for row in rot]
+
+
+def _moved_atom_line(
+    raw: str,
+    rot: list[list[float]],
+    ref_center: tuple[float, float, float],
+    mob_center: tuple[float, float, float],
+) -> str:
+    x = _parse_float(raw[30:38])
+    y = _parse_float(raw[38:46])
+    z = _parse_float(raw[46:54])
+    mx, my, mz = _apply_rotation(
+        (x - mob_center[0], y - mob_center[1], z - mob_center[2]), rot
+    )
+    moved = (mx + ref_center[0], my + ref_center[1], mz + ref_center[2])
+    return raw[:30] + "".join(f"{value:8.3f}" for value in moved) + raw[54:]
+
+
+def ligand_lines(
+    pdb_text: str,
+    *,
+    ligand_resnames: list[str] | None = None,
+    ligand_atom_chains: list[str] | None = None,
+    exclude_chains: list[str] | None = None,
+) -> list[str]:
+    """The raw records of the molecules to place, water left out."""
+    wanted = {str(name).strip().upper() for name in ligand_resnames or [] if str(name).strip()}
+    atom_chains = {str(c).strip() for c in ligand_atom_chains or [] if str(c).strip()}
+    excluded = {str(c).strip() for c in exclude_chains or [] if str(c).strip()}
+    out: list[str] = []
+    for raw in pdb_text.splitlines():
+        record = raw[:6].strip().upper()
+        if record not in {"ATOM", "HETATM"}:
+            continue
+        resname = raw[17:20].strip().upper()
+        chain_id = raw[21:22].strip()
+        if resname in _WATER_RESNAMES:
+            continue
+        if record == "HETATM":
+            if wanted and resname not in wanted:
+                continue
+            if chain_id in excluded and not atom_chains:
+                continue
+        else:
+            if chain_id not in atom_chains or chain_id in excluded:
+                continue
+            if wanted and resname not in wanted:
+                continue
+        out.append(raw)
+    return out
+
+
+def _free_chain_id(pdb_text: str) -> str:
+    used = {
+        raw[21:22].strip()
+        for raw in pdb_text.splitlines()
+        if raw[:6].strip().upper() in {"ATOM", "HETATM"}
+    }
+    for candidate in "LXYZWVUTSRQPONMKJIHGFEDCBA0123456789":
+        if candidate not in used:
+            return candidate
+    return "L"
+
+
+def graft_ligand(
+    model_pdb: str,
+    holo_pdb: str,
+    *,
+    chains: list[str] | None = None,
+    ligand_resnames: list[str] | None = None,
+    ligand_atom_chains: list[str] | None = None,
+) -> tuple[str, str, int] | None:
+    """Carry the ligand of ``holo_pdb`` into the frame of ``model_pdb``.
+
+    A predicted model holds no ligand, so scoring its binding site means putting
+    the ligand back: superpose the structure it came from onto the model and move
+    the ligand by the same rotation. The ligand lands in a chain of its own,
+    which is what PLACER requires of its input.
+
+    Returns ``(pdb_text, ligand_chain, atom_count)``, or ``None`` when the two
+    structures cannot be superposed or the source holds no ligand.
+    """
+    if not model_pdb.strip() or not holo_pdb.strip():
+        return None
+    ligand = ligand_lines(
+        holo_pdb,
+        ligand_resnames=ligand_resnames,
+        ligand_atom_chains=ligand_atom_chains,
+        exclude_chains=chains,
+    )
+    if not ligand:
+        return None
+    transform = superpose_transform(model_pdb, holo_pdb, chains=chains)
+    if transform is None:
+        return None
+    rot, ref_center, mob_center = transform
+    chain_id = _free_chain_id(model_pdb)
+    moved = [
+        _moved_atom_line(raw, rot, ref_center, mob_center)[:21]
+        + chain_id
+        + _moved_atom_line(raw, rot, ref_center, mob_center)[22:]
+        for raw in ligand
+    ]
+    kept = [
+        raw
+        for raw in model_pdb.splitlines()
+        if raw[:6].strip().upper() not in {"END", "ENDMDL", "CONECT", "MASTER"}
+    ]
+    return "\n".join(kept + moved + ["END", ""]), chain_id, len(moved)
