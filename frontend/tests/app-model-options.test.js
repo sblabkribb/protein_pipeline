@@ -235,3 +235,15 @@ test("the Boltz-2 ligand field is offered, and only for Boltz-2", () => {
     source.includes('return normalizeAf2Provider(state.answers.af2_provider) === "boltz2";')
   );
 });
+
+test("the BioEmu retry card offers the three choices", () => {
+  // t() blanks any placeholder it is not given, so the counts must travel as
+  // parameters; a chained replace() would leave the numbers out.
+  assert.ok(source.includes('t("bioemuRetry.progress", {'));
+  assert.ok(source.includes('"bioemuRetry.stop": "중단하고 진행"'));
+  assert.ok(source.includes('"bioemuRetry.relax": "기준값 완화"'));
+  assert.ok(source.includes('await sendBioemuRetryDecision(runId, action, cutoff)'));
+  assert.ok(source.includes('apiCall("pipeline.retry_decision"'));
+  // The buttons are only shown while the loop can still read a decision.
+  assert.ok(source.includes('String(status.stage || "") === "bioemu" &&'));
+});

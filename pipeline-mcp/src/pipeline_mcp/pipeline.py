@@ -79,6 +79,7 @@ from .storage import RunPaths
 from .storage import clear_cancel_requested
 from .storage import init_run
 from .storage import is_cancel_requested
+from .storage import take_retry_decision
 from .storage import new_run_id
 from .storage import set_status
 from .storage import write_json
@@ -6577,6 +6578,52 @@ class PipelineRunner:
                             "attempts": attempts,
                         }
 
+                    bioemu_retry_progress_path = bioemu_dir / "retry_progress.json"
+
+                    def _write_bioemu_retry_progress(
+                        *,
+                        attempts_done: int,
+                        state: dict[str, Any],
+                        stopped_by_user: bool = False,
+                        relaxed: bool = False,
+                    ) -> dict[str, Any]:
+                        """Say how the retry loop is doing while it is still running.
+
+                        A gate that rejects everything otherwise shows only
+                        "bioemu/running" for as long as the sample budget lasts,
+                        with no sign that nothing is being kept.
+                        """
+
+                        summary = (
+                            bioemu_target_gate_summary
+                            if isinstance(bioemu_target_gate_summary, dict)
+                            else {}
+                        )
+                        values = [
+                            float(v)
+                            for v in (summary.get("rmsd_by_id") or {}).values()
+                            if isinstance(v, (int, float))
+                        ]
+                        accepted = int(state.get("accepted_count") or 0)
+                        payload = {
+                            "stage": "bioemu",
+                            "attempts": int(attempts_done),
+                            "accepted_count": accepted,
+                            "requested_count": int(bioemu_max_return_structures),
+                            "sampled_count": len(raw_samples),
+                            "max_attempted_structures": int(
+                                bioemu_max_attempted_structures
+                            ),
+                            "cutoff": float(bioemu_target_rmsd_cutoff),
+                            "closest_rmsd": round(min(values), 3) if values else None,
+                            "stuck": bool(attempts_done >= 1 and accepted == 0),
+                            "stopped_by_user": bool(stopped_by_user),
+                            "relaxed_by_user": bool(relaxed),
+                            "updated_at": _now_iso(),
+                        }
+                        write_json(bioemu_retry_progress_path, payload)
+                        return payload
+
                     def _refresh_bioemu_final_backbones() -> dict[str, Any]:
                         nonlocal \
                             bioemu_backbones, \
@@ -7039,10 +7086,50 @@ class PipelineRunner:
                         retry_performed = False
                         retry_attempt_count = 0
                         retry_index = 0
+                        retry_stopped_by_user = False
+                        retry_relaxed_by_user = False
+                        _write_bioemu_retry_progress(
+                            attempts_done=0, state=refresh_state
+                        )
                         while (
                             int(refresh_state.get("accepted_count") or 0)
                             < bioemu_max_return_structures
                         ):
+                            # Read between attempts, never during one: an attempt
+                            # already on the GPU runs to its end either way.
+                            decision = take_retry_decision(
+                                self.output_root, run_id, "bioemu"
+                            )
+                            if isinstance(decision, dict):
+                                action = str(decision.get("action") or "").strip().lower()
+                                if action == "stop":
+                                    retry_stopped_by_user = True
+                                    _write_bioemu_retry_progress(
+                                        attempts_done=retry_index,
+                                        state=refresh_state,
+                                        stopped_by_user=True,
+                                        relaxed=retry_relaxed_by_user,
+                                    )
+                                    break
+                                if action == "relax":
+                                    try:
+                                        new_cutoff = float(decision.get("cutoff"))
+                                    except (TypeError, ValueError):
+                                        new_cutoff = None
+                                    if new_cutoff is not None and new_cutoff >= 0:
+                                        # Re-gating the samples already in hand costs
+                                        # no GPU, so this is tried before sampling more.
+                                        bioemu_target_rmsd_cutoff = new_cutoff
+                                        retry_relaxed_by_user = True
+                                        refresh_state = (
+                                            _refresh_bioemu_final_backbones()
+                                        )
+                                        _write_bioemu_retry_progress(
+                                            attempts_done=retry_index,
+                                            state=refresh_state,
+                                            relaxed=True,
+                                        )
+                                        continue
                             remaining_budget = max(
                                 0, bioemu_max_attempted_structures - len(raw_samples)
                             )
@@ -7079,7 +7166,18 @@ class PipelineRunner:
                             retry_performed = True
                             retry_attempt_count += 1
                             refresh_state = _refresh_bioemu_final_backbones()
+                            _write_bioemu_retry_progress(
+                                attempts_done=retry_attempt_count,
+                                state=refresh_state,
+                                relaxed=retry_relaxed_by_user,
+                            )
 
+                        _write_bioemu_retry_progress(
+                            attempts_done=retry_attempt_count,
+                            state=refresh_state,
+                            stopped_by_user=retry_stopped_by_user,
+                            relaxed=retry_relaxed_by_user,
+                        )
                         _persist_bioemu_sample_sets(raw_samples, bioemu_backbones)
                         debug_summary = _build_bioemu_debug_summary(
                             raw_sample_records=raw_samples,

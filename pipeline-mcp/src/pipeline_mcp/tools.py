@@ -81,6 +81,7 @@ from .storage import append_run_event
 from .storage import read_json
 from .storage import resolve_run_path
 from .storage import mark_cancel_requested
+from .storage import mark_retry_decision
 from .report_scoring import compute_score
 from .report_scoring import scoring_config
 from .model_providers import model_provider_store_from_env
@@ -9870,6 +9871,28 @@ def tool_definitions() -> list[dict[str, Any]]:
             },
         },
         {
+            "name": "pipeline.retry_decision",
+            "description": (
+                "Tell a stuck BioEmu retry loop what to do next: keep going, stop "
+                "retrying and carry on with the structures already accepted, or "
+                "relax the target RMSD cutoff and re-gate the samples already taken "
+                "(which costs no GPU time). The loop reads this between attempts."
+            ),
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "run_id": {"type": "string"},
+                    "stage": {"type": "string", "enum": ["bioemu"]},
+                    "action": {
+                        "type": "string",
+                        "enum": ["continue", "stop", "relax"],
+                    },
+                    "cutoff": {"type": "number"},
+                },
+                "required": ["run_id", "action"],
+            },
+        },
+        {
             "name": "pipeline.list_artifacts",
             "description": "List artifact paths under a run_id.",
             "inputSchema": {
@@ -10764,6 +10787,36 @@ class ToolDispatcher:
 
         if name == "pipeline.cancel_run":
             return _cancel_run_tool(self.runner, arguments)
+
+        if name == "pipeline.retry_decision":
+            run_id = str(arguments.get("run_id") or "")
+            if not run_id:
+                raise ValueError("run_id is required")
+            stage = str(arguments.get("stage") or "bioemu").strip().lower()
+            if stage not in {"bioemu"}:
+                raise ValueError("stage must be bioemu")
+            action = str(arguments.get("action") or "").strip().lower()
+            if action not in {"continue", "stop", "relax"}:
+                raise ValueError("action must be one of: continue, stop, relax")
+            cutoff = None
+            if action == "relax":
+                try:
+                    cutoff = float(arguments.get("cutoff"))
+                except (TypeError, ValueError):
+                    raise ValueError("relax needs a cutoff in angstroms")
+                if cutoff < 0:
+                    raise ValueError("cutoff must not be negative")
+            root = resolve_run_path(self.runner.output_root, run_id)
+            if not root.exists():
+                return {"run_id": run_id, "found": False}
+            if action == "continue":
+                # Nothing to record: the loop keeps going on its own. The call
+                # exists so the UI can clear its prompt the same way either way.
+                return {"run_id": run_id, "found": True, "action": action}
+            payload = mark_retry_decision(
+                self.runner.output_root, run_id, stage, action=action, cutoff=cutoff
+            )
+            return {"run_id": run_id, "found": True, **payload}
 
         if name == "pipeline.list_artifacts":
             run_id = str(arguments.get("run_id") or "")

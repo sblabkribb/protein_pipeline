@@ -162,6 +162,55 @@ def is_cancel_requested(output_root: str, run_id: str) -> bool:
     return _cancel_request_path(output_root, run_id).exists()
 
 
+def _retry_decision_path(output_root: str, run_id: str, stage: str) -> Path:
+    return resolve_run_path(output_root, run_id) / stage / "retry_decision.json"
+
+
+def mark_retry_decision(
+    output_root: str,
+    run_id: str,
+    stage: str,
+    *,
+    action: str,
+    cutoff: float | None = None,
+) -> dict[str, object]:
+    """Record what the user wants a stuck retry loop to do next.
+
+    The loop reads this between attempts, so a decision never interrupts an
+    attempt already on the GPU.
+    """
+
+    path = _retry_decision_path(output_root, run_id, stage)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    payload: dict[str, object] = {
+        "run_id": run_id,
+        "stage": stage,
+        "action": action,
+        "requested_at": time.strftime("%Y-%m-%d %H:%M:%S", time.gmtime()),
+    }
+    if cutoff is not None:
+        payload["cutoff"] = float(cutoff)
+    write_json(path, payload)
+    return payload
+
+
+def take_retry_decision(
+    output_root: str, run_id: str, stage: str
+) -> dict[str, object] | None:
+    """Read a pending decision and clear it, so it is acted on exactly once."""
+
+    path = _retry_decision_path(output_root, run_id, stage)
+    try:
+        payload = json.loads(path.read_text(encoding="utf-8"))
+    except (FileNotFoundError, ValueError, OSError):
+        return None
+    try:
+        path.unlink()
+    except OSError:
+        pass
+    return payload if isinstance(payload, dict) else None
+
+
 def set_status(
     paths: RunPaths, *, stage: str, state: str, detail: str | None = None
 ) -> None:

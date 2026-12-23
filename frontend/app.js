@@ -1095,6 +1095,8 @@ const el = {
   refreshRunsBtn: document.getElementById("refreshRunsBtn"),
   clearMonitorMessages: document.getElementById("clearMonitorMessages"),
   clearMonitorMessagesMonitor: document.getElementById("clearMonitorMessagesMonitor"),
+  bioemuRetryCard: document.getElementById("bioemuRetryCard"),
+  bioemuRetryBody: document.getElementById("bioemuRetryBody"),
   placerResultCard: document.getElementById("placerResultCard"),
   placerResultBody: document.getElementById("placerResultBody"),
   artifactList: document.getElementById("artifactList"),
@@ -2824,6 +2826,21 @@ const I18N = {
     "agent.loading": "Loading agent panel...",
     "agent.empty": "No agent events yet.",
     "agent.failed": "Agent panel load failed: {error}",
+    "bioemuRetry.title": "BioEmu retries",
+    "bioemuRetry.progress": "{attempts} attempts so far, {accepted} of {requested} structures kept.",
+    "bioemuRetry.sampled": "{sampled} of at most {budget} structures sampled.",
+    "bioemuRetry.stuck": "Nothing has passed the target RMSD cutoff ({cutoff} \u00c5). The closest structure was {closest} \u00c5.",
+    "bioemuRetry.stuckNoRmsd": "Nothing has passed the target RMSD cutoff ({cutoff} \u00c5).",
+    "bioemuRetry.ask": "Keep retrying, or change the setting?",
+    "bioemuRetry.continue": "Keep retrying",
+    "bioemuRetry.stop": "Stop retrying and carry on",
+    "bioemuRetry.relax": "Relax the cutoff",
+    "bioemuRetry.relaxHelp": "Re-scores the structures already sampled against the new cutoff. It costs no GPU time.",
+    "bioemuRetry.stopped": "Retrying was stopped; the run carried on with the structures kept so far.",
+    "bioemuRetry.relaxed": "The cutoff was relaxed to {cutoff} \u00c5.",
+    "bioemuRetry.done": "Retrying has finished.",
+    "bioemuRetry.sent": "Sent.",
+    "bioemuRetry.failed": "That did not go through: {error}",
     "placerResult.title": "Binding site score (PLACER)",
     "placerResult.note": "PLACER's own confidence in where the ligand sits. It is recorded for reference and does not change which designs the run selected.",
     "placerResult.summary": "scored {scored}, trustworthy {trustworthy} (cutoff {cutoff} \u00c5)",
@@ -4605,6 +4622,21 @@ const I18N = {
     "agent.loading": "에이전트 패널 불러오는 중...",
     "agent.empty": "아직 에이전트 이벤트가 없습니다.",
     "agent.failed": "에이전트 패널 로드 실패: {error}",
+    "bioemuRetry.title": "BioEmu 재시도",
+    "bioemuRetry.progress": "지금까지 {attempts}번 시도해 목표 {requested}개 중 {accepted}개를 확보했습니다.",
+    "bioemuRetry.sampled": "구조는 최대 {budget}개 가운데 {sampled}개를 만들었습니다.",
+    "bioemuRetry.stuck": "표적 RMSD 기준값 {cutoff} Å을 통과한 구조가 아직 없습니다. 가장 가까운 구조가 {closest} Å입니다.",
+    "bioemuRetry.stuckNoRmsd": "표적 RMSD 기준값 {cutoff} Å을 통과한 구조가 아직 없습니다.",
+    "bioemuRetry.ask": "이대로 계속할까요, 설정을 바꿀까요?",
+    "bioemuRetry.continue": "계속 시도",
+    "bioemuRetry.stop": "중단하고 진행",
+    "bioemuRetry.relax": "기준값 완화",
+    "bioemuRetry.relaxHelp": "이미 만든 구조를 새 기준값으로 다시 채점합니다. GPU를 더 쓰지 않습니다.",
+    "bioemuRetry.stopped": "재시도를 중단하고, 확보한 구조로 실행을 이어갔습니다.",
+    "bioemuRetry.relaxed": "기준값을 {cutoff} Å으로 완화했습니다.",
+    "bioemuRetry.done": "재시도가 끝났습니다.",
+    "bioemuRetry.sent": "전달했습니다.",
+    "bioemuRetry.failed": "전달하지 못했습니다: {error}",
     "placerResult.title": "결합 부위 점수 (PLACER)",
     "placerResult.note": "PLACER가 리간드 위치를 얼마나 확신하는지 나타냅니다. 참고용으로만 기록되며, 이 실행이 고른 설계를 바꾸지 않습니다.",
     "placerResult.summary": "점수 낸 설계 {scored}개 중 {trustworthy}개가 기준을 통과했습니다 (기준값 {cutoff} \u00c5)",
@@ -26964,6 +26996,7 @@ async function refreshArtifacts(options = {}) {
     }
     markArtifactsRefreshed(runId);
     renderCopilotContext();
+    void renderBioemuRetry(runId);
     void renderPlacerResults(runId);
   } catch (err) {
     setMessage(t("artifact.error", { error: err.message }), "ai");
@@ -27083,6 +27116,164 @@ function placerTierSection(tierPayload, path) {
   for (const entry of candidates) table.appendChild(placerCandidateRow(entry, cutoff));
   section.appendChild(table);
   return section;
+}
+
+async function sendBioemuRetryDecision(runId, action, cutoff) {
+  const args = { run_id: runId, stage: "bioemu", action };
+  if (action === "relax") args.cutoff = cutoff;
+  return apiCall("pipeline.retry_decision", args);
+}
+
+function bioemuRetryText(progress) {
+  const lines = [];
+  // t() does the substitution itself and blanks any placeholder it is not
+  // given, so the values go through it rather than through replace().
+  lines.push(
+    t("bioemuRetry.progress", {
+      attempts: progress.attempts ?? 0,
+      accepted: progress.accepted_count ?? 0,
+      requested: progress.requested_count ?? 0,
+    })
+  );
+  lines.push(
+    t("bioemuRetry.sampled", {
+      sampled: progress.sampled_count ?? 0,
+      budget: progress.max_attempted_structures ?? 0,
+    })
+  );
+  if (progress.stuck) {
+    const cutoff = Number(progress.cutoff);
+    const closest = Number(progress.closest_rmsd);
+    const cutoffText = Number.isFinite(cutoff) ? cutoff.toFixed(2) : "-";
+    lines.push(
+      Number.isFinite(closest)
+        ? t("bioemuRetry.stuck", {
+            cutoff: cutoffText,
+            closest: closest.toFixed(2),
+          })
+        : t("bioemuRetry.stuckNoRmsd", { cutoff: cutoffText })
+    );
+  }
+  return lines;
+}
+
+async function renderBioemuRetry(runId) {
+  const card = el.bioemuRetryCard;
+  const body = el.bioemuRetryBody;
+  if (!card || !body) return;
+  let progress = null;
+  try {
+    const result = await apiCall("pipeline.read_artifact", {
+      run_id: runId,
+      path: "bioemu/retry_progress.json",
+      max_bytes: 200_000,
+    });
+    const text = typeof result?.text === "string" ? result.text : "";
+    if (text.trim()) progress = JSON.parse(text);
+  } catch (_err) {
+    // A run that never reached BioEmu simply has no file.
+  }
+  if (runId !== String(state.currentRunId || "").trim()) return;
+  if (!progress || typeof progress !== "object") {
+    card.hidden = true;
+    body.replaceChildren();
+    return;
+  }
+
+  const nodes = [];
+  bioemuRetryText(progress).forEach((line) => {
+    const p = document.createElement("div");
+    p.className = "placer-note";
+    p.textContent = line;
+    nodes.push(p);
+  });
+
+  if (progress.stopped_by_user) {
+    const done = document.createElement("div");
+    done.className = "placer-note";
+    done.textContent = t("bioemuRetry.stopped");
+    nodes.push(done);
+  } else if (progress.relaxed_by_user) {
+    const relaxed = document.createElement("div");
+    relaxed.className = "placer-note";
+    relaxed.textContent = t("bioemuRetry.relaxed", {
+      cutoff: Number(progress.cutoff).toFixed(2),
+    });
+    nodes.push(relaxed);
+  }
+
+  // The buttons only do something while the loop is still reading decisions.
+  const status = state.lastRunStatus || {};
+  const stageRunning =
+    String(status.stage || "") === "bioemu" &&
+    String(status.state || "") === "running";
+  if (stageRunning && !progress.stopped_by_user) {
+    const ask = document.createElement("div");
+    ask.className = "placer-note";
+    ask.textContent = t("bioemuRetry.ask");
+    nodes.push(ask);
+
+    const row = document.createElement("div");
+    row.className = "status-actions";
+    const note = document.createElement("div");
+    note.className = "placer-note";
+
+    const keep = document.createElement("button");
+    keep.type = "button";
+    keep.className = "ghost";
+    keep.textContent = t("bioemuRetry.continue");
+    keep.addEventListener("click", () => {
+      card.hidden = true;
+    });
+
+    const stop = document.createElement("button");
+    stop.type = "button";
+    stop.className = "ghost";
+    stop.textContent = t("bioemuRetry.stop");
+
+    const cutoffInput = document.createElement("input");
+    cutoffInput.type = "number";
+    cutoffInput.step = "0.1";
+    cutoffInput.min = "0";
+    cutoffInput.value = Number.isFinite(Number(progress.closest_rmsd))
+      ? (Math.ceil(Number(progress.closest_rmsd) * 10) / 10).toFixed(1)
+      : String(progress.cutoff ?? 2);
+
+    const relax = document.createElement("button");
+    relax.type = "button";
+    relax.className = "ghost";
+    relax.textContent = t("bioemuRetry.relax");
+
+    const send = async (action, cutoff) => {
+      stop.disabled = true;
+      relax.disabled = true;
+      try {
+        await sendBioemuRetryDecision(runId, action, cutoff);
+        note.textContent = t("bioemuRetry.sent");
+      } catch (err) {
+        note.textContent = t("bioemuRetry.failed", {
+          error: String(err?.message || err),
+        });
+        stop.disabled = false;
+        relax.disabled = false;
+      }
+    };
+    stop.addEventListener("click", () => void send("stop"));
+    relax.addEventListener("click", () => {
+      const value = Number(cutoffInput.value);
+      if (!Number.isFinite(value) || value < 0) return;
+      void send("relax", value);
+    });
+
+    row.append(keep, stop, cutoffInput, relax);
+    const help = document.createElement("div");
+    help.className = "placer-note";
+    help.textContent = t("bioemuRetry.relaxHelp");
+    nodes.push(row, help, note);
+  }
+
+  body.replaceChildren(...nodes);
+  card.hidden = false;
 }
 
 async function renderPlacerResults(runId) {
