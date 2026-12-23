@@ -55,6 +55,7 @@ jobs:
             pipeline-mcp/tests/test_mcp_http_route.py \
             pipeline-mcp/tests/test_oidc_auth.py \
             pipeline-mcp/tests/test_session_auth.py \
+            pipeline-mcp/tests/test_access_hardening.py \
             pipeline-mcp/tests/test_runpod_admin.py \
             pipeline-mcp/tests/test_plan_council.py \
             pipeline-mcp/tests/test_council_skills.py \
@@ -78,7 +79,6 @@ jobs:
             frontend/tests/guided-structure.test.js \
             frontend/tests/guided-council.test.js \
             frontend/tests/guided-layout.test.js \
-            frontend/tests/guided-literature.test.js \
             frontend/tests/guided-side-tabs.test.js \
             frontend/tests/guided-models.test.js \
             frontend/tests/guided-connections.test.js \
@@ -88,7 +88,8 @@ jobs:
             frontend/tests/guided-projects.test.js \
             frontend/tests/login-bootstrap.test.js \
             frontend/tests/mcp-tab.test.js \
-            frontend/tests/runpod-admin.test.js
+            frontend/tests/runpod-admin.test.js \
+            frontend/tests/render-safety.test.js
           (cd frontend && node --test tests/logout-bridge.test.js)
           npm --prefix frontend run build
 

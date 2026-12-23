@@ -1,0 +1,627 @@
+/* Application shell: fixed dark navigation, flat white work area.
+   Loaded after styles.css. Layout of individual tabs stays in styles.css; this
+   file owns the frame around them, the sign-in screen and shared controls. */
+
+:root {
+  --nav-width: 264px;
+  --nav-bg: #1f1f1e;
+  --nav-text: #c9c9c7;
+  --nav-quiet: #92928f;
+  --line: #e5e5e3;
+  --line-strong: #d3d3d0;
+  --hover: #f4f4f2;
+  --text-strong: #1f1f1e;
+  --text-body: #3a3a38;
+  --text-muted: #686865;
+  --surface-muted: #f7f7f5;
+  --bg-deep: #ffffff;
+}
+
+body {
+  background: #fff;
+  font-size: 14px;
+  line-height: 1.55;
+  letter-spacing: -0.005em;
+  -webkit-font-smoothing: antialiased;
+}
+
+.bg-grid {
+  display: none;
+}
+
+/* Keep a scrolled-to section clear of the sticky top bar. */
+html {
+  scroll-padding-top: 76px;
+}
+
+.app-shell {
+  scroll-margin-top: 76px;
+}
+
+button {
+  font-family: inherit;
+}
+
+label:has(> input[type="checkbox"]),
+label:has(> input[type="radio"]) {
+  flex-direction: row;
+  align-items: center;
+}
+
+.nav-icon {
+  flex: 0 0 auto;
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* --- Sidebar ------------------------------------------------------------- */
+
+.app-sidebar {
+  position: fixed;
+  inset: 0 auto 0 0;
+  z-index: 30;
+  width: var(--nav-width);
+  gap: 18px;
+  padding: 20px 12px 14px;
+  border: 0;
+  border-radius: 0;
+  background: var(--nav-bg);
+  color: var(--nav-text);
+  backdrop-filter: none;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #4a4a48 transparent;
+}
+
+.app-sidebar::before {
+  content: none;
+}
+
+.app-sidebar-head {
+  gap: 4px;
+  padding: 0 10px 2px;
+}
+
+.app-sidebar-title {
+  color: #fff;
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.app-sidebar-kicker {
+  color: var(--nav-quiet);
+  font-size: 12px;
+  line-height: 1.45;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.app-sidebar-nav {
+  flex-flow: column nowrap;
+  gap: 2px;
+}
+
+.app-nav-section {
+  margin: 16px 10px 6px;
+  color: var(--nav-quiet);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.app-nav-btn,
+.app-nav-btn.tab-btn {
+  display: flex;
+  gap: 11px;
+  width: 100%;
+  align-items: center;
+  min-height: 40px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--nav-text);
+  font-size: 14.5px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  text-decoration: none;
+}
+
+.app-nav-btn:hover,
+.app-nav-btn:focus-visible,
+button.app-nav-btn.tab-btn:hover {
+  background: rgba(255, 255, 255, 0.07);
+  color: #fff;
+  transform: none;
+}
+
+.app-nav-btn.active,
+button.app-nav-btn.tab-btn.active {
+  background: rgba(255, 255, 255, 0.13);
+  color: #fff;
+}
+
+.app-sidebar :focus-visible {
+  outline: 2px solid #7fd6cd;
+  outline-offset: -2px;
+}
+
+.app-nav-link {
+  margin-bottom: 0;
+}
+
+/* .hidden is declared once in styles.css and has the same weight as the rules
+   above, so state it again for items the sidebar shows only to some roles. */
+.app-nav-btn.hidden {
+  display: none;
+}
+
+.app-sidebar-foot {
+  padding: 12px 10px 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.app-sidebar .user-badge {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--nav-text);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+/* --- Frame --------------------------------------------------------------- */
+
+.app-shell-frame {
+  display: block;
+}
+
+body[data-session="active"] .topbar,
+body[data-session="active"] .layout {
+  margin-left: var(--nav-width);
+}
+
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  max-width: none;
+  min-height: 56px;
+  padding: 9px var(--content-gutter);
+  border-bottom: 1px solid var(--line);
+  background: #fff;
+}
+
+body[data-environment="development"] .topbar,
+body[data-environment="staging"] .topbar {
+  border-top: 0;
+}
+
+.brand {
+  gap: 10px;
+}
+
+/* The word mark already spells the name; the coloured tile repeated it. */
+.brand-mark {
+  display: none;
+}
+
+.brand-title {
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.brand-subtitle {
+  display: none;
+}
+
+body[data-session="active"] .brand-text {
+  display: none;
+}
+
+.environment-badge {
+  min-height: 24px;
+  padding: 4px 8px;
+  text-transform: none;
+}
+
+.topbar-actions {
+  gap: 8px;
+  margin-left: auto;
+}
+
+body[data-session="none"] #copilotOpenBtn,
+body[data-session="none"] .copilot-fab,
+body[data-session="none"] #logoutBtn {
+  display: none;
+}
+
+.lang-switch {
+  gap: 2px;
+  padding: 2px;
+  border-color: var(--line);
+  border-radius: 8px;
+  background: #fff;
+}
+
+.lang-btn {
+  padding: 5px 9px;
+  border-radius: 6px;
+}
+
+.lang-btn.active {
+  background: #ecece9;
+  color: var(--ink);
+}
+
+/* No stacking context here: dialogs and the sidebar inside .layout have to rise
+   above the sticky top bar. */
+.layout {
+  z-index: auto;
+  padding-top: 24px;
+}
+
+.nav-toggle,
+.nav-scrim {
+  display: none;
+}
+
+/* The top bar already has the assistant button at this width, and the floating
+   copy covered the end of long forms. */
+@media (min-width: 721px) {
+  .copilot-fab {
+    display: none;
+  }
+}
+
+/* --- Controls ------------------------------------------------------------ */
+
+button:hover {
+  transform: none;
+  box-shadow: none;
+}
+
+.primary {
+  border: 1px solid var(--ink);
+  border-radius: 8px;
+  background: var(--ink);
+  color: #fff;
+}
+
+.primary:hover {
+  background: #3a3a38;
+}
+
+.ghost {
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: #fff;
+}
+
+.ghost:hover {
+  background: var(--hover);
+}
+
+.topbar-actions .ghost {
+  padding: 7px 12px;
+  font-size: 13px;
+}
+
+input,
+textarea,
+select {
+  border-color: var(--line-strong);
+  border-radius: 8px;
+  background: #fff;
+  box-shadow: none;
+}
+
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+textarea:focus-visible,
+select:focus-visible,
+summary:focus-visible {
+  outline: 2px solid var(--teal);
+  outline-offset: 2px;
+}
+
+/* --- Panels -------------------------------------------------------------- */
+
+.panel {
+  border-color: var(--line);
+  box-shadow: none;
+}
+
+.panel::after {
+  content: none;
+}
+
+.panel-header h2 {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.3;
+  letter-spacing: -0.02em;
+}
+
+.panel-header h3 {
+  font-size: 17px;
+  font-weight: 650;
+  line-height: 1.35;
+  letter-spacing: -0.01em;
+}
+
+/* --- Home ---------------------------------------------------------------- */
+
+.home-shell {
+  padding: 8px 0 0;
+  border: 0;
+  overflow: visible;
+}
+
+.home-mode-card::before,
+.home-mode-card::after {
+  content: none;
+}
+
+.launchpad-primary {
+  min-height: 236px;
+  border-color: var(--ink);
+  background: var(--ink);
+  color: #fff;
+}
+
+.launchpad-primary:hover,
+.launchpad-primary:focus-visible {
+  border-color: #3a3a38;
+  background: #333331;
+  transform: none;
+}
+
+.home-mode-card.launchpad-primary h3 {
+  font-size: 26px;
+  font-weight: 700;
+}
+
+.home-mode-card.launchpad-primary p {
+  max-width: 46ch;
+  color: #cfcfcc;
+}
+
+.launchpad-eyebrow {
+  margin-bottom: auto;
+  padding: 0;
+  background: transparent;
+  color: #8fd8d0;
+  font-size: 13px;
+  font-weight: 600;
+  text-transform: none;
+}
+
+.launchpad-action-card {
+  min-height: 0;
+  align-content: center;
+  border-color: var(--line);
+  border-radius: 12px;
+}
+
+.experiment-launchpad .home-mode-card {
+  border-radius: 12px;
+}
+
+.launchpad-action-card:hover,
+.launchpad-action-card:focus-visible,
+.experiment-choice-btn:hover,
+.experiment-choice-btn:focus-visible {
+  border-color: var(--line-strong);
+  background: var(--hover);
+  transform: none;
+}
+
+/* These two cards are alternatives, not steps, so they carry no number. */
+.launchpad-step {
+  display: none;
+}
+
+.launchpad-action-card {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.launchpad-action-card h3 {
+  font-size: 17px;
+  font-weight: 650;
+}
+
+.home-mode-card p,
+.experiment-choice-btn span:last-child {
+  font-weight: 400;
+}
+
+.launchpad-action-card p {
+  grid-column: 1;
+  font-weight: 400;
+  max-width: none;
+}
+
+.home-context-strip {
+  gap: 0;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+
+.home-context-item {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+.home-context-item + .home-context-item {
+  border-left: 1px solid var(--line);
+}
+
+.home-context-item span,
+.kpi-label {
+  font-size: 12.5px;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.home-context-item strong {
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.experiment-choice-btn {
+  border-color: var(--line);
+  border-radius: 12px;
+  background: #fff;
+}
+
+.experiment-choice-kicker {
+  padding: 0;
+  background: transparent;
+  text-transform: none;
+}
+
+/* --- Sign-in ------------------------------------------------------------- */
+
+.login-gate {
+  min-height: calc(100vh - 160px);
+}
+
+.login-card {
+  width: min(420px, 100%);
+  padding: 36px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  box-shadow: none;
+}
+
+.login-eyebrow {
+  margin-bottom: -8px;
+  color: var(--teal);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.login-card h1 {
+  font-size: 26px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.login-card .primary {
+  min-height: 44px;
+}
+
+.login-card #loginError:not(:empty) {
+  color: #b3261e;
+}
+
+/* --- Small screens ------------------------------------------------------- */
+
+@media (max-width: 980px) {
+  body[data-session="active"] .topbar,
+  body[data-session="active"] .layout {
+    margin-left: 0;
+  }
+
+  body[data-session="active"] .nav-toggle {
+    display: grid;
+    place-items: center;
+    flex: 0 0 auto;
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    border: 1px solid var(--line-strong);
+    border-radius: 8px;
+    background: #fff;
+    color: var(--ink);
+  }
+
+  .app-sidebar {
+    position: fixed;
+    width: min(288px, 84vw);
+    padding: 20px 12px 14px;
+    visibility: hidden;
+    transform: translateX(-100%);
+    transition: transform 180ms ease, visibility 0s 180ms;
+  }
+
+  .nav-open .app-sidebar {
+    visibility: visible;
+    transform: none;
+    transition: transform 180ms ease;
+  }
+
+  .nav-open .nav-scrim {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 25;
+    background: rgba(15, 18, 20, 0.45);
+  }
+
+  .nav-open {
+    overflow: hidden;
+  }
+}
+
+@media (max-width: 720px) {
+  .topbar {
+    flex-direction: row;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 14px;
+  }
+
+  .topbar-actions {
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    overflow-x: auto;
+  }
+
+  /* The floating assistant button stays; two more here push the rest off. */
+  .topbar-actions #copilotOpenBtn,
+  .topbar-actions #tutorialBtn {
+    display: none;
+  }
+
+  .topbar-actions .ghost {
+    flex: 0 0 auto;
+    white-space: nowrap;
+  }
+
+  .layout {
+    padding: 16px 14px 30px;
+  }
+
+  .login-card {
+    padding: 24px;
+  }
+
+  .home-context-item + .home-context-item {
+    border-top: 1px solid var(--line);
+    border-left: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Dialogs cover the whole frame, including the sidebar and the top bar. */
+.overlay {
+  z-index: 36;
+}

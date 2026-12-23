@@ -16,6 +16,7 @@ import {
   buildWindowDownloadSuffix,
   canNavigateToNextMonitoringWindow,
   deriveEndpointStatus,
+  escapeHtml,
   formatCurrency,
   formatDateTime,
   formatManagedServices,
@@ -498,7 +499,7 @@ function renderTimelineAxis(samples) {
   if (!ticks.length) return "";
   return `
     <div class="usage-axis mono" style="--axis-columns:${Math.max(ticks.length, 1)};">
-      ${ticks.map((tick) => `<span title="${formatHistoryTime(tick.t, { includeDate: true })}">${tick.label}</span>`).join("")}
+      ${ticks.map((tick) => `<span title="${formatHistoryTime(tick.t, { includeDate: true })}">${escapeHtml(tick.label)}</span>`).join("")}
     </div>
   `;
 }
@@ -604,14 +605,14 @@ function renderChartStatGrid(cards = []) {
           <article class="chart-stat-card">
             <div class="chart-stat-head">
               <span class="usage-legend-swatch" style="--swatch:${card.color}"></span>
-              <strong>${card.label}</strong>
+              <strong>${escapeHtml(card.label)}</strong>
             </div>
             <div class="chart-stat-values">
               ${card.items
                 .map((item) => `
                   <span>
-                    <small>${item.label}</small>
-                    <strong>${item.value}</strong>
+                    <small>${escapeHtml(item.label)}</small>
+                    <strong>${escapeHtml(item.value)}</strong>
                   </span>
                 `)
                 .join("")}
@@ -717,7 +718,7 @@ function renderSpendChart(endpoint) {
     <div class="usage-card">
       <div class="usage-card-head">
         <strong>Spend trend</strong>
-        <span class="muted">${billingMode === "unavailable" && lastBillingSync ? `Showing last synced billing history from ${formatDateTime(lastBillingSync)}` : `${monitoringRangeLabel()} · ${formatResolutionLabel(state.historyMeta?.window?.billing_resolution, "billing")}`}</span>
+        <span class="muted">${billingMode === "unavailable" && lastBillingSync ? `Showing last synced billing history from ${escapeHtml(formatDateTime(lastBillingSync))}` : `${monitoringRangeLabel()} · ${formatResolutionLabel(state.historyMeta?.window?.billing_resolution, "billing")}`}</span>
       </div>
       ${renderChartFrame(samples, series, { ariaLabel: "Endpoint spend chart", currency: true })}
       ${renderChartStatGrid([
@@ -950,14 +951,14 @@ function endpointCard(endpoint) {
     <article class="endpoint-card endpoint-compact-card">
       <div class="endpoint-card-head">
         <div class="endpoint-card-title">
-          <strong>${endpoint.name || endpointId}</strong>
-          <span class="mono">${endpointId}</span>
+          <strong>${escapeHtml(endpoint.name || endpointId)}</strong>
+          <span class="mono">${escapeHtml(endpointId)}</span>
         </div>
-        <span class="status-pill ${status.tone}">${status.label}</span>
+        <span class="status-pill ${status.tone}">${escapeHtml(status.label)}</span>
       </div>
       <div class="chip-row">
         <span class="chip ${endpoint.managed ? "managed" : ""}">${managed}</span>
-        <span class="chip">${endpoint.compute_type || "serverless"}</span>
+        <span class="chip">${escapeHtml(endpoint.compute_type || "serverless")}</span>
       </div>
       <div class="endpoint-card-kpis">
         <span><strong>Workers</strong>${endpoint.worker_summary?.total ?? 0}</span>
@@ -965,14 +966,14 @@ function endpointCard(endpoint) {
         <span><strong>Queued</strong>${endpoint.health_jobs?.in_queue ?? 0}</span>
         <span><strong>Period Spend</strong>${formatCurrency(spendTotal)}</span>
       </div>
-      <p class="endpoint-card-copy">${gpuTypes}</p>
+      <p class="endpoint-card-copy">${escapeHtml(gpuTypes)}</p>
       <div class="endpoint-card-actions">
-        <button class="ghost" type="button" data-select-endpoint-id="${endpointId}">Open endpoint</button>
+        <button class="ghost" type="button" data-select-endpoint-id="${escapeHtml(endpointId)}">Open endpoint</button>
       </div>
       <div class="endpoint-card-metrics">
         <span><strong>Scale</strong>${formatScaleRange(endpoint)}</span>
-        <span><strong>Data centers</strong>${formatDataCenters(endpoint)}</span>
-        <span><strong>Binding</strong>${formatManagedEnvVars(endpoint.managed_services)}</span>
+        <span><strong>Data centers</strong>${escapeHtml(formatDataCenters(endpoint))}</span>
+        <span><strong>Binding</strong>${escapeHtml(formatManagedEnvVars(endpoint.managed_services))}</span>
       </div>
     </article>
   `;
@@ -1125,7 +1126,7 @@ function renderServiceBoard() {
   el.serviceBoard.innerHTML = `
     <div class="overview-window-card">
       <div>
-        <span class="status-pill warm">${window.title}</span>
+        <span class="status-pill warm">${escapeHtml(window.title)}</span>
         <strong>${monitoringRangeLabel()}</strong>
       </div>
       <span class="muted">Fleet usage, spend, CSV exports, and backend queries all share this calendar window.</span>
@@ -1140,7 +1141,7 @@ function renderServiceBoard() {
       <button class="ghost" type="button" data-download="fleet-billing-csv">Download billing CSV</button>
       <button class="ghost" type="button" data-download="fleet-usage-svg">Usage SVG</button>
       <button class="ghost" type="button" data-download="fleet-spend-svg">Spend SVG</button>
-      <span class="muted">Last sync: ${collector.last_usage_sync ? formatDateTime(collector.last_usage_sync) : "not yet synced"}</span>
+      <span class="muted">Last sync: ${collector.last_usage_sync ? escapeHtml(formatDateTime(collector.last_usage_sync)) : "not yet synced"}</span>
     </div>
   `;
 }
@@ -1156,12 +1157,12 @@ function renderEndpointScopeSelector() {
           const attrs = isAll
             ? `data-select-scope="all" aria-pressed="${active ? "true" : "false"}"`
             : scope.available
-              ? `data-select-endpoint-id="${scope.endpointId}" aria-pressed="${active ? "true" : "false"}"`
+              ? `data-select-endpoint-id="${escapeHtml(scope.endpointId)}" aria-pressed="${active ? "true" : "false"}"`
               : 'disabled aria-disabled="true"';
           return `
             <button class="service-map-chip ${scope.available ? "linked" : "missing"} ${active ? "active" : ""}" type="button" ${attrs}>
-              <strong>${scope.label}</strong>
-              <span class="mono">${scope.subtitle}</span>
+              <strong>${escapeHtml(scope.label)}</strong>
+              <span class="mono">${escapeHtml(scope.subtitle)}</span>
             </button>
           `;
         })
@@ -1180,8 +1181,8 @@ function renderMissingEndpoints() {
       (item) => `
         <article class="warning-card">
           <strong>Configured but missing</strong>
-          <span class="mono">${item.endpoint_id}</span>
-          <span>${formatManagedServices(item.managed_services)}</span>
+          <span class="mono">${escapeHtml(item.endpoint_id)}</span>
+          <span>${escapeHtml(formatManagedServices(item.managed_services))}</span>
         </article>
       `
     )
@@ -1299,7 +1300,7 @@ function renderDetail() {
   const jobs = endpoint.health_jobs || {};
   const status = deriveEndpointStatus(endpoint);
   const workerStateSummary = Object.entries(workerStates)
-    .map(([key, value]) => `<span class="chip">${key}:${value}</span>`)
+    .map(([key, value]) => `<span class="chip">${escapeHtml(key)}:${escapeHtml(value)}</span>`)
     .join("");
   const readOnlyNote = endpoint.read_only
     ? `<p class="detail-hero-note">Health-only monitoring mode. RunPod denied admin write/billing APIs for this key.</p>`
@@ -1313,11 +1314,11 @@ function renderDetail() {
       <div class="detail-hero-copy">
         <p class="eyebrow">Endpoint Detail</p>
         <div class="detail-status-row">
-          <span class="status-pill ${status.tone}">${status.label}</span>
-          <span class="mono">${endpoint.id}</span>
+          <span class="status-pill ${status.tone}">${escapeHtml(status.label)}</span>
+          <span class="mono">${escapeHtml(endpoint.id)}</span>
         </div>
-        <h3>${endpoint.name || endpoint.id}</h3>
-        <p class="detail-hero-note">protein_pipeline binding: ${formatManagedEnvVars(endpoint.managed_services)}</p>
+        <h3>${escapeHtml(endpoint.name || endpoint.id)}</h3>
+        <p class="detail-hero-note">protein_pipeline binding: ${escapeHtml(formatManagedEnvVars(endpoint.managed_services))}</p>
         ${readOnlyNote}
       </div>
       <div class="detail-hero-kpis">
@@ -1327,7 +1328,7 @@ function renderDetail() {
         </article>
         <article>
           <span>Scaler</span>
-          <strong>${endpoint.scaler_type || "-"} / ${endpoint.scaler_value ?? 0}</strong>
+          <strong>${escapeHtml(endpoint.scaler_type || "-")} / ${escapeHtml(endpoint.scaler_value ?? 0)}</strong>
         </article>
         <article>
           <span>Queued jobs</span>
@@ -1343,19 +1344,19 @@ function renderDetail() {
   el.detailMeta.innerHTML = `
     <article class="meta-card">
       <span class="meta-label">Status</span>
-      <strong>${status.label}</strong>
+      <strong>${escapeHtml(status.label)}</strong>
     </article>
     <article class="meta-card">
       <span class="meta-label">Endpoint ID</span>
-      <strong class="mono">${endpoint.id}</strong>
+      <strong class="mono">${escapeHtml(endpoint.id)}</strong>
     </article>
     <article class="meta-card">
       <span class="meta-label">Managed by</span>
-      <strong>${formatManagedServices(endpoint.managed_services)}</strong>
+      <strong>${escapeHtml(formatManagedServices(endpoint.managed_services))}</strong>
     </article>
     <article class="meta-card">
       <span class="meta-label">Template</span>
-      <strong>${template.name || template.id || "-"}</strong>
+      <strong>${escapeHtml(template.name || template.id || "-")}</strong>
     </article>
     <article class="meta-card">
       <span class="meta-label">Source</span>
@@ -1363,7 +1364,7 @@ function renderDetail() {
     </article>
     <article class="meta-card">
       <span class="meta-label">Workers</span>
-      <strong>${endpoint.workers_min ?? 0} → ${endpoint.workers_max ?? 0}</strong>
+      <strong>${escapeHtml(endpoint.workers_min ?? 0)} → ${escapeHtml(endpoint.workers_max ?? 0)}</strong>
     </article>
     <article class="meta-card">
       <span class="meta-label">Period Spend</span>
@@ -1375,10 +1376,10 @@ function renderDetail() {
     </article>
   `;
   el.detailDownloads.innerHTML = `
-    <button class="ghost" type="button" data-download="endpoint-usage-csv" data-endpoint-id="${endpoint.id}">Download usage CSV</button>
-    <button class="ghost" type="button" data-download="endpoint-billing-csv" data-endpoint-id="${endpoint.id}">Download billing CSV</button>
-    <button class="ghost" type="button" data-download="endpoint-usage-svg" data-endpoint-id="${endpoint.id}">Usage SVG</button>
-    <button class="ghost" type="button" data-download="endpoint-spend-svg" data-endpoint-id="${endpoint.id}">Spend SVG</button>
+    <button class="ghost" type="button" data-download="endpoint-usage-csv" data-endpoint-id="${escapeHtml(endpoint.id)}">Download usage CSV</button>
+    <button class="ghost" type="button" data-download="endpoint-billing-csv" data-endpoint-id="${escapeHtml(endpoint.id)}">Download billing CSV</button>
+    <button class="ghost" type="button" data-download="endpoint-usage-svg" data-endpoint-id="${escapeHtml(endpoint.id)}">Usage SVG</button>
+    <button class="ghost" type="button" data-download="endpoint-spend-svg" data-endpoint-id="${escapeHtml(endpoint.id)}">Spend SVG</button>
   `;
   el.detailCharts.innerHTML = `
     <div id="detailUsageChartCard">${renderUsageChart(endpoint)}</div>
@@ -1388,8 +1389,8 @@ function renderDetail() {
   el.workerSummary.innerHTML = `
     <div class="chip-row">${workerStateSummary || `<span class="chip">no workers</span>`}</div>
     <div class="worker-summary-line">
-      <span class="mono">Data centers: ${formatDataCenters(endpoint)}</span>
-      <span class="mono">Pipeline mapping: ${formatManagedEnvVars(endpoint.managed_services)}</span>
+      <span class="mono">Data centers: ${escapeHtml(formatDataCenters(endpoint))}</span>
+      <span class="mono">Pipeline mapping: ${escapeHtml(formatManagedEnvVars(endpoint.managed_services))}</span>
     </div>
   `;
 
@@ -1399,9 +1400,9 @@ function renderDetail() {
         .map(
           (worker) => `
             <tr>
-              <td class="mono">${worker.id || "-"}</td>
-              <td>${worker.status || "-"}</td>
-              <td>${(worker.gpu_types || []).join(", ") || "-"}</td>
+              <td class="mono">${escapeHtml(worker.id || "-")}</td>
+              <td>${escapeHtml(worker.status || "-")}</td>
+              <td>${escapeHtml((worker.gpu_types || []).join(", ") || "-")}</td>
               <td>${formatCurrency(worker.cost_per_hr)}</td>
             </tr>
           `
@@ -1474,10 +1475,10 @@ function renderBilling() {
         .map(
           (row) => `
             <tr>
-              <td class="mono">${row.endpoint_id}</td>
-              <td>${row.endpoint_name || "-"}</td>
+              <td class="mono">${escapeHtml(row.endpoint_id)}</td>
+              <td>${escapeHtml(row.endpoint_name || "-")}</td>
               <td>${formatCurrency(row.cost)}</td>
-              <td>${row.records}</td>
+              <td>${escapeHtml(row.records)}</td>
             </tr>
           `
         )

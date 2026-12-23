@@ -10,7 +10,14 @@
      가정/미검증  -> --assumed
      미측정/차단  -> --absent
    이 셋은 화면 어디서든 각각 한 가지만 뜻한다. 그 외의 색은 쓰지 않는다. */
-@import url("https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&display=swap");
+@font-face {
+  font-family: "JetBrains Mono"; src: url("./fonts/jetbrains-mono-latin-400.woff2") format("woff2");
+  font-weight: 400; font-display: swap;
+}
+@font-face {
+  font-family: "JetBrains Mono"; src: url("./fonts/jetbrains-mono-latin-500.woff2") format("woff2");
+  font-weight: 500 700; font-display: swap;
+}
 @font-face {
   font-family: "Pretendard Variable";
   src: url("./PretendardVariable.woff2") format("woff2-variations");
@@ -18,13 +25,13 @@
 }
 
 :root {
-  --canvas: oklch(98.5% 0.002 247.839);
+  --canvas: #ffffff;
   --panel: #ffffff;
-  --muted: oklch(96.8% 0.007 247.896);
-  --ink: oklch(12.9% 0.042 264.695);
-  --body: oklch(27.9% 0.041 260.031);
-  --quiet: oklch(55.4% 0.046 257.417);
-  --rule: rgba(24, 41, 46, 0.12);
+  --muted: #f7f7f5;
+  --ink: #1f1f1e;
+  --body: #3a3a38;
+  --quiet: #686865;
+  --rule: #e5e5e3;
   --action: oklch(51.1% 0.096 186.391);
   --action-hover: oklch(43.7% 0.078 188.216);
   --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
@@ -246,9 +253,9 @@ button { touch-action: manipulation; }
 
 .primary {
   padding: 8px 16px; font: inherit; font-weight: 600; cursor: pointer;
-  color: #fff; background: var(--action); border: 1px solid transparent; border-radius: 8px;
+  color: #fff; background: var(--ink); border: 1px solid transparent; border-radius: 8px;
 }
-.primary:hover:not(:disabled) { background: var(--action-hover); }
+.primary:hover:not(:disabled) { background: #3a3a38; }
 .primary:disabled { opacity: .45; cursor: not-allowed; }
 .ghost {
   padding: 5px 11px; font: inherit; font-size: 12px; cursor: pointer;
@@ -628,7 +635,7 @@ body.dragging iframe, body.dragging canvas { pointer-events: none; }
 
 /* --- B안 단일화면 ------------------------------------------------------- */
 .plan-section { padding: 14px 16px 20px; border-bottom: 1px solid var(--rule); }
-.plan-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.plan-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 14px; }
 .runheader { display: flex; gap: 8px; align-items: center; flex: 1; }
 .runlist { display: flex; flex-direction: column; gap: 4px; max-height: 46vh; overflow: auto; }
 .runlist .run-item { display: flex; flex-direction: column; gap: 2px; text-align: left;

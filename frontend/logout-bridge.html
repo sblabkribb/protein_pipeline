@@ -2,6 +2,7 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-1fYpeC9k2LAimMiDmAczOVGZJ8FaZYWdcJAyXVNvjJg='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' http://127.0.0.1:18080; worker-src 'self' blob:; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'self'" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>KBF Logout Bridge</title>
   </head>
@@ -10,9 +11,14 @@
       (async function () {
         function resolveTargetOrigin(value) {
           try {
-            return new URL(String(value || '')).origin
+            var url = new URL(String(value || ''))
+            var trusted =
+              url.origin === window.location.origin ||
+              (url.protocol === 'https:' &&
+                /(^|\.)(kbiofoundry\.kr|k-biofoundrycopilot\.duckdns\.org)$/.test(url.hostname))
+            return trusted ? url.origin : ''
           } catch (_err) {
-            return '*'
+            return ''
           }
         }
 
@@ -25,6 +31,7 @@
             origin: window.location.origin,
           }
           var targetOrigin = resolveTargetOrigin(params.get('parent_origin'))
+          if (!targetOrigin) return
           try {
             if (window.parent && window.parent !== window) {
               window.parent.postMessage(payload, targetOrigin)
@@ -42,7 +49,7 @@
         }
 
         try {
-          await fetch('/auth/logout', {
+          await fetch('/api/auth/logout', {
             method: 'POST',
             credentials: 'include',
             headers: { 'Content-Type': 'application/json' },
@@ -56,6 +63,7 @@
           window.localStorage.removeItem('kbf.user')
           window.localStorage.removeItem('kbf.token')
           window.localStorage.removeItem('kbf.idToken')
+          window.localStorage.removeItem('kbf.runpodAdmin.token')
           window.localStorage.setItem('kbf.globalLogoutAt', String(Date.now()))
         } catch (_err) {
           // Ignore localStorage failures.

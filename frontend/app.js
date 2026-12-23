@@ -2594,7 +2594,13 @@ const I18N = {
     "analyze.kpi.feedback": "Feedback",
     "analyze.kpi.experiment": "Experiments",
     "analyze.kpi.recommendation": "Recommendation",
-    "login.title": "Enter the Lab",
+    "login.title": "Sign in to RAPID",
+    "login.eyebrow": "Protein design platform",
+    "nav.guided": "Goal-based design",
+    "nav.toggle": "Open navigation",
+    "nav.section.design": "Design",
+    "nav.section.runs": "Runs and results",
+    "nav.section.connect": "Connect",
     "login.desc": "Identify yourself to separate runs and keep artifacts organized.",
     "login.sso.desc": "Sign in with KBF SSO to keep the same identity and permissions across services.",
     "login.sso.descProvider": "Sign in with {provider}. New users may need administrator approval before using the console.",
@@ -4353,7 +4359,13 @@ const I18N = {
     "analyze.kpi.feedback": "피드백",
     "analyze.kpi.experiment": "실험",
     "analyze.kpi.recommendation": "권고",
-    "login.title": "랩 입장",
+    "login.title": "RAPID 로그인",
+    "login.eyebrow": "단백질 설계 플랫폼",
+    "nav.guided": "목표 기반 설계",
+    "nav.toggle": "메뉴 열기",
+    "nav.section.design": "설계",
+    "nav.section.runs": "실행과 결과",
+    "nav.section.connect": "연결",
     "login.desc": "실행을 구분하고 아티팩트를 정리하기 위해 계정을 확인합니다.",
     "login.sso.desc": "서비스 간 동일한 계정과 권한을 유지하려면 KBF SSO로 로그인하세요.",
     "login.sso.descProvider": "{provider}로 로그인합니다. 신규 사용자는 관리자의 승인 후 콘솔을 사용할 수 있습니다.",
@@ -10549,6 +10561,7 @@ async function logoutCurrentSession() {
   }
   clearOidcRequest();
   clearSession();
+  localStorage.removeItem("kbf.runpodAdmin.token");
   syncLoginMode();
   if (logoutUrl) {
     window.location.assign(logoutUrl);
@@ -12361,6 +12374,9 @@ function applyI18n() {
   document.querySelectorAll("[data-i18n-placeholder]").forEach((node) => {
     node.placeholder = t(node.dataset.i18nPlaceholder);
   });
+  document.querySelectorAll("[data-i18n-aria]").forEach((node) => {
+    node.setAttribute("aria-label", t(node.dataset.i18nAria));
+  });
   document.querySelectorAll("option[data-i18n]").forEach((node) => {
     node.textContent = t(node.dataset.i18n);
   });
@@ -13688,9 +13704,9 @@ async function refreshEvolutionExperiments() {
     if (msg.includes("run_id not found")) {
       el.evolutionExperimentList.innerHTML = `<div class="placeholder">${t("evolution.experiment.noRun")}</div>`;
     } else {
-      el.evolutionExperimentList.innerHTML = `<div class="placeholder">${t("experiment.loadFailed", {
+      el.evolutionExperimentList.innerHTML = `<div class="placeholder">${escapeHtml(t("experiment.loadFailed", {
         error: err.message,
-      })}</div>`;
+      }))}</div>`;
     }
   }
 }
@@ -14020,6 +14036,7 @@ function initTabs() {
 }
 
 function showLogin() {
+  document.body.dataset.session = "none";
   syncLoginMode();
   el.loginGate.classList.remove("hidden");
   if (el.appShell) el.appShell.classList.add("hidden");
@@ -14036,7 +14053,22 @@ function showLogin() {
   document.body.classList.remove("tutorial-active");
 }
 
+// Assistant settings (including a personal LLM key) and conversations live in
+// this browser. They belong to one account, so another account starts empty.
+function claimChatStorage(username) {
+  const owner = String(username || "").trim();
+  if (!owner) return;
+  const previous = localStorage.getItem("rapid.chat.owner.v1");
+  if (previous && previous !== owner) {
+    ["rapid.chat.config.v1", "rapid.chat.conversations.v1", "rapid.chat.session.v1"].forEach((key) =>
+      localStorage.removeItem(key)
+    );
+  }
+  localStorage.setItem("rapid.chat.owner.v1", owner);
+}
+
 function showChat() {
+  document.body.dataset.session = detachedResiduePickerToken ? "detached" : "active";
   el.loginGate.classList.add("hidden");
   syncLoginMode();
   if (detachedResiduePickerToken) {
@@ -14049,6 +14081,7 @@ function showChat() {
   if (el.appShell) el.appShell.classList.remove("hidden");
   if (el.chatArea) el.chatArea.classList.remove("hidden");
   if (el.tutorialBtn) el.tutorialBtn.classList.remove("hidden");
+  claimChatStorage(state.user?.username);
   setUserBadge();
   ensureManualPlan();
   initTabs();
@@ -22173,12 +22206,12 @@ function renderArtifacts(list, view = "monitor") {
       const tier = meta.tier;
       const type = artifactTypeFromItem(item);
       const tags = [];
-      tags.push(`<span class="stage-tag">${formatStageLabel(meta.stage)}</span>`);
+      tags.push(`<span class="stage-tag">${escapeHtml(formatStageLabel(meta.stage))}</span>`);
       if (tier) {
         tags.push(`<span class="stage-tag tier-tag">${escapeHtml(formatConservationTierLabel(tier, state.lang || "en"))}</span>`);
       }
       if (type) {
-        tags.push(`<span class="stage-tag type-tag">${formatArtifactTypeLabel(type)}</span>`);
+        tags.push(`<span class="stage-tag type-tag">${escapeHtml(formatArtifactTypeLabel(type))}</span>`);
       }
       const displayPath = escapeHtml(displayArtifactPath(item.path));
       div.innerHTML = `
@@ -22237,7 +22270,7 @@ function resolveFilePreviewElement(target = "monitor") {
 function setFilePreviewPlaceholder(target = "monitor", key = "artifacts.preview.placeholder", params = {}) {
   const previewEl = resolveFilePreviewElement(target);
   if (!previewEl) return;
-  previewEl.innerHTML = `<div class="placeholder">${t(key, params)}</div>`;
+  previewEl.innerHTML = `<div class="placeholder">${escapeHtml(t(key, params))}</div>`;
 }
 
 function syncAnalyzeArtifactSelection(path) {
@@ -25645,7 +25678,7 @@ function getComparePreviewElement() {
 function setComparePreviewPlaceholder(key, params = {}) {
   const previewEl = getComparePreviewElement();
   if (!previewEl) return;
-  previewEl.innerHTML = `<div class="placeholder">${t(key, params)}</div>`;
+  previewEl.innerHTML = `<div class="placeholder">${escapeHtml(t(key, params))}</div>`;
 }
 
 function render3dComparison(left, right, mode = "structure", compareMeta = null) {
@@ -26297,7 +26330,9 @@ function escapeHtml(text) {
   return String(text)
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;");
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
 }
 
 function escapeAttr(text) {
@@ -26554,7 +26589,10 @@ function renderMarkdown(text) {
     };
 
     const formatInline = (line) => {
-      let out = escapeHtml(line);
+      // The line is escaped once, here. Tokens are restored through a function
+      // so "$" sequences in the text are not read as replacement patterns, and
+      // image attributes never receive restored markup.
+      let out = escapeHtml(line).replace(/@@(CODE|IMG)_/g, "@ @$1_");
       const codeTokens = [];
       out = out.replace(/`([^`]+)`/g, (_match, code) => {
         const token = `@@CODE_${codeTokens.length}@@`;
@@ -26562,19 +26600,25 @@ function renderMarkdown(text) {
         return token;
       });
       const imageTokens = [];
-      out = out.replace(/!\[([^\]]*)\]\((\S+?)(?:\s+"[^"]*")?\)/g, (_match, alt, target) => {
-        const normalizedTarget = normalizeMarkdownTarget(target);
+      out = out.replace(/!\[([^\]]*)\]\((\S+?)(?:\s+&quot;.*?&quot;)?\)/g, (_match, alt, target) => {
+        const plainAlt = alt.replace(/@@CODE_\d+@@/g, "").replace(/`/g, "");
+        const normalizedTarget = normalizeMarkdownTarget(
+          target.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, "&")
+        );
         if (!normalizedTarget || !isSafeMarkdownTarget(normalizedTarget)) return _match;
         const token = `@@IMG_${imageTokens.length}@@`;
-        if (isExternalMarkdownTarget(normalizedTarget)) {
+        if (/^https?:|^\/\//i.test(normalizedTarget)) {
+          // A remote image would tell its host who opened the report.
+          imageTokens.push(`<span class="report-image-blocked">[${plainAlt || "image"}]</span>`);
+        } else if (isExternalMarkdownTarget(normalizedTarget)) {
           imageTokens.push(
-            `<img src="${escapeAttr(normalizedTarget)}" alt="${escapeAttr(alt)}" loading="lazy" />`
+            `<img src="${escapeAttr(normalizedTarget)}" alt="${plainAlt}" loading="lazy" />`
           );
         } else {
           imageTokens.push(
             `<img src="${TRANSPARENT_PIXEL_DATA_URI}" data-artifact-path="${escapeAttr(
               normalizedTarget
-            )}" alt="${escapeAttr(alt)}" loading="lazy" />`
+            )}" alt="${plainAlt}" loading="lazy" />`
           );
         }
         return token;
@@ -26582,10 +26626,10 @@ function renderMarkdown(text) {
       out = out.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
       out = out.replace(/\*([^*]+)\*/g, "<em>$1</em>");
       imageTokens.forEach((html, idx) => {
-        out = out.replace(`@@IMG_${idx}@@`, html);
+        out = out.replace(`@@IMG_${idx}@@`, () => html);
       });
       codeTokens.forEach((html, idx) => {
-        out = out.replace(`@@CODE_${idx}@@`, html);
+        out = out.replace(`@@CODE_${idx}@@`, () => html);
       });
       return out;
     };
@@ -26770,7 +26814,7 @@ function renderAgentPanel(items) {
         const name = escapeHtml(agent?.name || "agent");
         const status = String(agent?.status || "info").toLowerCase();
         const statusClass = `status-${status.replace(/[^a-z0-9_-]+/g, "") || "info"}`;
-        return `<span class="agent-badge ${statusClass}">${name}:${status}</span>`;
+        return `<span class="agent-badge ${statusClass}">${name}:${escapeHtml(status)}</span>`;
       })
       .join("");
     const agentDetails = agents
@@ -27383,7 +27427,7 @@ async function refreshFeedback() {
         ? reasons.map((value) => labelFromMap(value, FEEDBACK_REASON_KEYS)).join(", ")
         : t("common.none");
       const comment = item.comment ? ` · ${item.comment}` : "";
-      div.innerHTML = `<span>${rating}${comment}</span><span class="stage-tag">${reason}</span>`;
+      div.innerHTML = `<span>${escapeHtml(rating + comment)}</span><span class="stage-tag">${escapeHtml(reason)}</span>`;
       el.feedbackList.appendChild(div);
     });
   } catch (err) {
@@ -27393,9 +27437,9 @@ async function refreshFeedback() {
       updateAnalyzeSummary();
       el.feedbackList.innerHTML = `<div class="placeholder">${t("feedback.none")}</div>`;
     } else {
-      el.feedbackList.innerHTML = `<div class="placeholder">${t("feedback.loadFailed", {
+      el.feedbackList.innerHTML = `<div class="placeholder">${escapeHtml(t("feedback.loadFailed", {
         error: err.message,
-      })}</div>`;
+      }))}</div>`;
     }
   }
 }
@@ -27466,9 +27510,9 @@ async function refreshExperiments() {
       updateAnalyzeSummary();
       el.experimentList.innerHTML = `<div class="placeholder">${t("experiment.none")}</div>`;
     } else {
-      el.experimentList.innerHTML = `<div class="placeholder">${t("experiment.loadFailed", {
+      el.experimentList.innerHTML = `<div class="placeholder">${escapeHtml(t("experiment.loadFailed", {
         error: err.message,
-      })}</div>`;
+      }))}</div>`;
     }
   }
 }
@@ -27701,9 +27745,9 @@ async function refreshRunCompare() {
   } catch (err) {
     state.runCompareResult = null;
     if (el.runCompareSummary) {
-      el.runCompareSummary.innerHTML = `<div class="placeholder">${t("analyze.runCompare.failed", {
+      el.runCompareSummary.innerHTML = `<div class="placeholder">${escapeHtml(t("analyze.runCompare.failed", {
         error: err.message,
-      })}</div>`;
+      }))}</div>`;
     }
     if (el.runCompareDetails) {
       el.runCompareDetails.classList.add("hidden");
@@ -28812,9 +28856,9 @@ async function refreshHitList() {
     state.hitListResult = null;
     state.hitListRows = [];
     if (el.hitListTable) {
-      el.hitListTable.innerHTML = `<div class="placeholder">${t("analyze.hitList.failed", {
+      el.hitListTable.innerHTML = `<div class="placeholder">${escapeHtml(t("analyze.hitList.failed", {
         error: err.message,
-      })}</div>`;
+      }))}</div>`;
     }
     if (el.hitListDetails) {
       el.hitListDetails.classList.add("hidden");
@@ -28857,7 +28901,11 @@ function triggerBlobDownload(blob, filename) {
 function apiDownloadUrl(path) {
   const raw = String(path || "").trim();
   if (!raw) return "";
-  if (/^https?:\/\//i.test(raw)) return raw;
+  if (/^https?:\/\//i.test(raw)) {
+    // The sign-in token goes along with the download, so only our own API.
+    const apiOrigin = new URL(String(state.apiBase || "/"), window.location.href).origin;
+    return new URL(raw).origin === apiOrigin ? raw : "";
+  }
   const base = String(state.apiBase || "").replace(/\/+$/, "");
   const suffix = raw.startsWith("/") ? raw : `/${raw}`;
   return `${base}${suffix}`;
@@ -30001,6 +30049,25 @@ if (el.ssoLoginBtn) {
     }
   });
 }
+
+// Small screens: the sidebar is a drawer behind the menu button.
+const navToggleBtn = document.getElementById("navToggleBtn");
+function setNavDrawerOpen(open) {
+  document.body.classList.toggle("nav-open", open);
+  navToggleBtn?.setAttribute("aria-expanded", open ? "true" : "false");
+}
+navToggleBtn?.addEventListener("click", () => {
+  const open = !document.body.classList.contains("nav-open");
+  setNavDrawerOpen(open);
+  if (open) document.querySelector("#appSidebar .tab-btn.active")?.focus();
+});
+document.getElementById("navScrim")?.addEventListener("click", () => setNavDrawerOpen(false));
+tabButtons.forEach((btn) => btn.addEventListener("click", () => setNavDrawerOpen(false)));
+document.addEventListener("keydown", (event) => {
+  if (event.key !== "Escape" || !document.body.classList.contains("nav-open")) return;
+  setNavDrawerOpen(false);
+  navToggleBtn?.focus();
+});
 
 el.logoutBtn.addEventListener("click", () => {
   logoutCurrentSession();

@@ -123,9 +123,24 @@ async function signIn(username, password) {
   return payload.user;
 }
 
-function signOut() {
+async function signOut() {
+  const token = localStorage.getItem("kbf.token") || "";
   localStorage.removeItem("kbf.token");
   localStorage.removeItem("kbf.user");
+  localStorage.removeItem("kbf.idToken");
+  localStorage.removeItem("kbf.runpodAdmin.token");
+  // Clearing the browser copy is not enough: the server session and its cookie
+  // stay valid until the server ends them.
+  try {
+    await fetch(`${apiBase()}/auth/logout`, {
+      method: "POST",
+      credentials: "include",
+      headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+      body: "{}",
+    });
+  } catch (_err) {
+    // Offline: the local copy is already gone.
+  }
   setSignedOut("");
 }
 

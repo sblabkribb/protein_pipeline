@@ -2,14 +2,20 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net/npm/3dmol@2.0.4/build/3Dmol-min.js; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' http://127.0.0.1:18080; worker-src 'self' blob:; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'self'" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>RAPID Protein Design Platform</title>
-    <link rel="stylesheet" href="./styles.css?v=20260424_145300" />
+    <link rel="stylesheet" href="./styles.css?v=20261223_1" />
+    <link rel="stylesheet" href="./theme.css?v=20261223_1" />
   </head>
-  <body>
+  <body data-session="none">
     <div class="bg-grid" aria-hidden="true"></div>
 
     <header class="topbar">
+      <button id="navToggleBtn" class="nav-toggle" type="button" aria-controls="appSidebar" aria-expanded="false"
+        aria-label="Open navigation" data-i18n-aria="nav.toggle">
+        <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+      </button>
       <div class="brand">
         <div class="brand-mark">RAPID</div>
         <div class="brand-text">
@@ -41,7 +47,8 @@
     <main class="layout">
       <div id="loginGate" class="login-gate">
         <div class="login-card">
-          <h1 data-i18n="login.title">Enter the Lab</h1>
+          <div class="login-eyebrow" data-i18n="login.eyebrow">Protein design platform</div>
+          <h1 data-i18n="login.title">Sign in to RAPID</h1>
           <p id="loginLocalDesc" class="hidden" data-i18n="login.desc">
             Identify yourself to separate runs and keep artifacts organized.
           </p>
@@ -82,16 +89,12 @@
 
       <div id="appShell" class="app-shell hidden">
         <div class="app-shell-frame">
+          <div id="navScrim" class="nav-scrim" aria-hidden="true"></div>
           <aside id="appSidebar" class="app-sidebar">
             <div class="app-sidebar-head">
-              <div class="app-sidebar-kicker">RAPID</div>
-              <div class="app-sidebar-title" data-i18n="brand.subtitle">Reproducible AI Pipeline for Integrated Design</div>
+              <div class="app-sidebar-title">RAPID</div>
+              <div class="app-sidebar-kicker" data-i18n="brand.subtitle">Reproducible AI Pipeline for Integrated Design</div>
             </div>
-            <!-- 목표 기반 설계는 별도 최소 화면이다. 탭이 아니라 링크로 두어
-                 기존 탭 로직(app.js)을 건드리지 않는다. -->
-            <a class="app-nav-btn app-nav-link" href="./guided.html">
-              목표 기반 설계 <span aria-hidden="true">&rarr;</span>
-            </a>
             <nav class="app-sidebar-nav" role="tablist" aria-label="Console modes">
               <button
                 id="tabBtnHome"
@@ -100,10 +103,15 @@
                 aria-selected="true"
                 aria-controls="tab-home"
                 data-tab="home"
-                data-i18n="tabs.home"
               >
-                Home
+                <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 10v9.5h13V10"/></svg><span data-i18n="tabs.home">Home</span>
               </button>
+              <div class="app-nav-section" role="presentation" data-i18n="nav.section.design">Design</div>
+              <!-- 목표 기반 설계는 별도 화면이라 탭이 아니라 링크다. .tab-btn 을 붙이지 않아
+                   탭 로직(app.js)이 이 항목을 건드리지 않는다. -->
+              <a class="app-nav-btn app-nav-link" href="./guided.html">
+                <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r=".8"/></svg><span data-i18n="nav.guided">Goal-based design</span>
+              </a>
               <button
                 id="tabBtnFast"
                 class="tab-btn app-nav-btn"
@@ -111,9 +119,8 @@
                 aria-selected="false"
                 aria-controls="tab-fast"
                 data-tab="fast"
-                data-i18n="tabs.fast"
               >
-                Fast
+                <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M13 3 5 13.5h6L10.5 21 19 10h-6z"/></svg><span data-i18n="tabs.fast">Fast</span>
               </button>
               <button
                 id="tabBtnAdvanced"
@@ -122,9 +129,8 @@
                 aria-selected="false"
                 aria-controls="tab-advanced"
                 data-tab="advanced"
-                data-i18n="tabs.advanced"
               >
-                Advanced
+                <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg><span data-i18n="tabs.advanced">Advanced</span>
               </button>
               <button
                 id="tabBtnEvolution"
@@ -133,9 +139,8 @@
                 aria-selected="false"
                 aria-controls="tab-evolution"
                 data-tab="evolution"
-                data-i18n="tabs.evolution"
               >
-                Evolution
+                <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7 3c0 7 10 7 10 9s-10 2-10 9M17 3c0 7-10 7-10 9s10 2 10 9M8.5 6h7M8.5 18h7"/></svg><span data-i18n="tabs.evolution">Evolution</span>
               </button>
               <button
                 id="tabBtnStudio"
@@ -144,10 +149,10 @@
                 aria-selected="false"
                 aria-controls="tab-studio"
                 data-tab="studio"
-                data-i18n="tabs.studio"
               >
-                Studio
+                <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3.5" y="4" width="7" height="6" rx="1.5"/><rect x="13.5" y="14" width="7" height="6" rx="1.5"/><path d="M7 10v4.5a2.5 2.5 0 0 0 2.5 2.5h4"/></svg><span data-i18n="tabs.studio">Studio</span>
               </button>
+              <div class="app-nav-section" role="presentation" data-i18n="nav.section.runs">Runs and results</div>
               <button
                 id="tabBtnMonitor"
                 class="tab-btn app-nav-btn"
@@ -155,9 +160,8 @@
                 aria-selected="false"
                 aria-controls="tab-monitor"
                 data-tab="monitor"
-                data-i18n="tabs.monitor"
               >
-                Monitor
+                <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 12h4l3-7 4 14 3-7h4"/></svg><span data-i18n="tabs.monitor">Monitor</span>
               </button>
               <button
                 id="tabBtnCath"
@@ -166,9 +170,8 @@
                 aria-selected="false"
                 aria-controls="tab-cath"
                 data-tab="cath"
-                data-i18n="tabs.cath"
               >
-                CATH
+                <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m12 3.5 8.5 4.5-8.5 4.5L3.500 8z"/><path d="m3.500 12 8.500 4.500 8.500-4.500M3.500 16l8.500 4.500 8.500-4.500"/></svg><span data-i18n="tabs.cath">CATH</span>
               </button>
               <button
                 id="tabBtnRounds"
@@ -177,9 +180,8 @@
                 aria-selected="false"
                 aria-controls="tab-rounds"
                 data-tab="rounds"
-                data-i18n="tabs.rounds"
               >
-                Rounds
+                <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 12a8 8 0 1 1-2.500-5.800"/><path d="M20 3.500V8h-4.500"/></svg><span data-i18n="tabs.rounds">Rounds</span>
               </button>
               <button
                 id="tabBtnAnalyze"
@@ -188,10 +190,10 @@
                 aria-selected="false"
                 aria-controls="tab-analyze"
                 data-tab="analyze"
-                data-i18n="tabs.analyze"
               >
-                Analyze
+                <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 20V4M4 20h16"/><path d="M8.500 16v-4M13 16V8M17.500 16v-6"/></svg><span data-i18n="tabs.analyze">Analyze</span>
               </button>
+              <div class="app-nav-section" role="presentation" data-i18n="nav.section.connect">Connect</div>
               <button
                 id="tabBtnMcp"
                 class="tab-btn app-nav-btn"
@@ -199,9 +201,8 @@
                 aria-selected="false"
                 aria-controls="tab-mcp"
                 data-tab="mcp"
-                data-i18n="tabs.mcp"
               >
-                MCP
+                <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 3v5M15 3v5M6.500 8h11v3.500a5.500 5.500 0 0 1-11 0zM12 17v4"/></svg><span data-i18n="tabs.mcp">MCP</span>
               </button>
             </nav>
             <div class="app-sidebar-foot">
@@ -2469,6 +2470,6 @@
     integrity="sha384-gCVNmzC8IyU7AmfDiNbHLpM9ac5VhQb2mfDURiTqHrnEcI2qp/JsQVeeEd3sLdfq"
     crossorigin="anonymous"
     referrerpolicy="no-referrer"></script>
-    <script type="module" src="./app.js?v=20260609_run_deeplink"></script>
+    <script type="module" src="./app.js?v=20261223_1"></script>
   </body>
 </html>
