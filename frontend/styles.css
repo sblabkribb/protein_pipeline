@@ -2546,7 +2546,7 @@ textarea:focus-visible {
 
 .mode-guide-item.selected {
   border-color: color-mix(in srgb, var(--brand) 45%, transparent);
-  background: linear-gradient(160deg, rgba(229, 246, 248, 0.9), rgba(255, 255, 255, 0.96));
+  background: var(--brand-wash);
 }
 
 .mode-guide-label {

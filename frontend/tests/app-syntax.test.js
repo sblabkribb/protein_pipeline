@@ -352,14 +352,14 @@ test("advanced setup does not expose evolution controls inside normal pipeline r
   assert.doesNotMatch(html, /Custom Run ID/);
 });
 
-test("advanced optional setup boards are collapsed by default", () => {
+test("advanced optional setup boards are collapsed except the model choices", () => {
   const source = readFileSync(new URL("../app.js", import.meta.url), "utf8");
   const styles = readFileSync(new URL("../styles.css", import.meta.url), "utf8");
 
   assert.match(source, /function makeOptionalSetupDetails/);
   assert.match(source, /document\.createElement\("details"\)/);
   assert.match(source, /optional-setup-card/);
-  assert.match(source, /appendConfigCard\(makeOptionalSetupDetails\(card,\s*\{\s*key: "options"\s*\}\)\);/);
+  assert.match(source, /appendConfigCard\(makeOptionalSetupDetails\(card,\s*\{\s*key: "options",\s*defaultOpen: setupWizardStepId === "workflow"\s*\}\)\);/);
   assert.match(source, /appendConfigCard\(makeOptionalSetupDetails\(card,\s*\{\s*key: "parameters",\s*defaultOpen: false\s*\}\)\);/m);
   assert.match(styles, /\.optional-setup-card/);
   assert.match(styles, /\.optional-setup-summary/);
@@ -415,7 +415,7 @@ test("evolution setup defaults to experimental feedback label source", () => {
 test("user-facing Korean tutorial copy avoids internal pipeline jargon", () => {
   const source = readFileSync(new URL("../app.js", import.meta.url), "utf8");
 
-  assert.match(source, /"question\.runMode\.detail": "모드에 따라 필요한 입력, 실행 시간, 결과를 얼마나 자세히 만들지가 달라집니다\."/);
+  assert.match(source, /"question\.runMode\.detail": "전체 파이프라인은 모든 단계를 차례로 실행합니다\. 단독 모드는 AF2, DiffDock, PLACER처럼 모델 하나만 따로 실행합니다\."/);
   assert.match(source, /"tutorial\.step\.homeRound\.body":\s*"먼저 프로젝트를 고른 뒤 이번 실험 회차를 만듭니다\. 이후 실행하는 작업은 그 프로젝트와 회차 아래에 기록됩니다\."/);
   assert.match(source, /"home\.context\.round": "현재 회차"/);
   assert.doesNotMatch(source, /출력 깊이/);

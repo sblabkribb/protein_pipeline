@@ -3250,7 +3250,7 @@ const I18N = {
     "runs.deleteSuccess": "Deleted run: {id}",
     "question.runMode.label": "Run Mode",
     "question.runMode.help": "Choose what to run.",
-    "question.runMode.detail": "Each mode changes what you need to provide, how long it may run, and how detailed the results will be.",
+    "question.runMode.detail": "Full Pipeline runs every stage in order. Single Stage runs one model on its own, such as AF2, DiffDock, or PLACER.",
     "question.targetInput.label": "Target Input",
     "question.targetInput.help": "Provide target structure (PDB/mmCIF) or FASTA raw text.",
     "question.startFrom.label": "Start From",
@@ -3524,8 +3524,8 @@ const I18N = {
     "hint.nextStep": "Move to the final step to launch the run.",
     "hint.running": "A run is already in progress.",
     "run.reset": "Inputs reset. Reconfirm selections and attachments.",
-    "setup.workflowBoard.title": "Workflow Controls",
-    "setup.workflowBoard.help": "Choose execution path and active pipeline stages.",
+    "setup.workflowBoard.title": "Models and stages",
+    "setup.workflowBoard.help": "Choose which models this run uses: RFD3, BioEmu or BioEmu2, LigandMPNN, and relax.",
     "setup.criteria.title": "Evaluation Criteria",
     "setup.criteria.help": "Set candidate budgets, conservation tiers, filters, and quality thresholds.",
     "setup.options.title": "Core Option Board",
@@ -5002,7 +5002,7 @@ const I18N = {
     "runs.deleteSuccess": "실행 삭제됨: {id}",
     "question.runMode.label": "실행 모드",
     "question.runMode.help": "실행할 항목을 선택하세요.",
-    "question.runMode.detail": "모드에 따라 필요한 입력, 실행 시간, 결과를 얼마나 자세히 만들지가 달라집니다.",
+    "question.runMode.detail": "전체 파이프라인은 모든 단계를 차례로 실행합니다. 단독 모드는 AF2, DiffDock, PLACER처럼 모델 하나만 따로 실행합니다.",
     "question.targetInput.label": "타깃 입력",
     "question.targetInput.help": "타깃 구조(PDB/mmCIF) 또는 FASTA 원문을 입력하세요.",
     "question.startFrom.label": "시작 단계",
@@ -5277,8 +5277,8 @@ const I18N = {
     "hint.nextStep": "마지막 단계로 이동하면 실행할 수 있습니다.",
     "hint.running": "이미 실행 중인 작업이 있습니다.",
     "run.reset": "입력을 초기화했습니다. 선택과 첨부를 다시 확인하세요.",
-    "setup.workflowBoard.title": "워크플로우 제어",
-    "setup.workflowBoard.help": "실행 경로와 사용할 파이프라인 단계를 선택합니다.",
+    "setup.workflowBoard.title": "사용할 모델과 단계",
+    "setup.workflowBoard.help": "이 실행에 쓸 모델을 고릅니다. RFD3, BioEmu와 BioEmu2, LigandMPNN, relax를 켜고 끌 수 있습니다.",
     "setup.criteria.title": "평가 기준",
     "setup.criteria.help": "후보 수, 보존도 티어, 필터, 품질 기준을 설정합니다.",
     "setup.options.title": "핵심 옵션 보드",
@@ -19467,7 +19467,7 @@ function renderQuestions(questions) {
     card.appendChild(title);
     card.appendChild(help);
     card.appendChild(grid);
-    appendConfigCard(makeOptionalSetupDetails(card, { key: "options" }));
+    appendConfigCard(makeOptionalSetupDetails(card, { key: "options", defaultOpen: setupWizardStepId === "workflow" }));
   };
 
   const evolutionQuestionIds = new Set([
