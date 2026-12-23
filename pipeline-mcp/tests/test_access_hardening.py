@@ -12,6 +12,7 @@ from pipeline_mcp import app
 from pipeline_mcp import http_server
 from pipeline_mcp import net_guard
 from pipeline_mcp.access import nested_prefixes
+from pipeline_mcp.access import require_feature_access
 from pipeline_mcp.access import run_visible
 from pipeline_mcp.auth import AuthConfig
 from pipeline_mcp.auth import AuthError
@@ -150,7 +151,11 @@ def test_chat_attachments_are_private_to_the_account(server, monkeypatch):
     assert other["attachments"] == []
 
 
-def test_a_user_edits_a_personal_charter_not_the_shared_one(server):
+def test_a_user_edits_a_personal_charter_not_the_shared_one(server, monkeypatch):
+    # Admin-only while goal-based design is unfinished; storage must stay
+    # per-user for when it opens up.
+    monkeypatch.setattr(http_server, "_ADMIN_ONLY_TOOLS", frozenset())
+
     def charter(user):
         rows = server._call_tool_for_user(dict(user), "pipeline.list_council_skills", {})["skills"]
         return {r["expert_id"]: r["charter"] for r in rows}["experiment"]
@@ -381,3 +386,24 @@ def test_error_text_hides_internal_addresses_and_paths():
         "http://127.0.0.1:18101/run failed; see /opt/protein_pipeline/outputs/x.json and https://files.rcsb.org/a"))
     assert "127.0.0.1" not in text and "/opt/" not in text
     assert "https://files.rcsb.org/a" in text
+
+
+@pytest.mark.parametrize("name", ["pipeline.run", "pipeline.preflight"])
+@pytest.mark.parametrize("value", [True, "true", 1, "on"])
+def test_evolution_is_admin_only(server, name, value):
+    with pytest.raises(AuthError, match="administrators only"):
+        server._call_tool_for_user(ALICE, name, {"evolution_mode": value, "target_fasta": ">a\nMKT\n"})
+
+
+def test_evolution_gate_leaves_normal_requests_and_admins_alone():
+    for value in (None, False, "false", 0, ""):
+        require_feature_access(ALICE, {"evolution_mode": value})
+    require_feature_access(ADMIN, {"evolution_mode": True})
+
+
+def test_goal_based_tools_are_admin_only(server):
+    listed = lambda user: {item["name"] for item in server._list_tools_for_user(user)["tools"]}
+    for name in ("pipeline.plan_from_objective", "pipeline.approve_plan", "pipeline.intake_chat"):
+        assert name in listed(ADMIN) and name not in listed(ALICE)
+        with pytest.raises(AuthError, match="admin required"):
+            server._call_tool_for_user(ALICE, name, {})

@@ -2289,7 +2289,7 @@ const I18N = {
     "home.desc": "Target design runs, current rounds, and result triage in one workspace.",
     "home.launchpad.primary": "Primary workflow",
     "home.launchpad.newExperiment": "New Experiment",
-    "home.launchpad.newExperimentDesc": "Choose Fast, Advanced, Pipeline + Surrogate, Evolution, or Workflow Studio based on the control you need.",
+    "home.launchpad.newExperimentDesc": "Choose Fast, Advanced, Pipeline + Surrogate, or Workflow Studio based on the control you need.",
     "home.launchpad.loadRun": "Load Existing Run",
     "home.launchpad.loadRunDesc": "Resume monitoring from the current run list.",
     "home.launchpad.analyzeResults": "Analyze Results",
@@ -4057,7 +4057,7 @@ const I18N = {
     "home.desc": "표적 설계 실행, 현재 회차, 결과 검토를 한 화면에서 다룹니다.",
     "home.launchpad.primary": "기본 워크플로우",
     "home.launchpad.newExperiment": "새 실험",
-    "home.launchpad.newExperimentDesc": "필요한 제어 수준에 따라 Fast, Advanced, Pipeline + Surrogate, Evolution, Workflow Studio 중 선택합니다.",
+    "home.launchpad.newExperimentDesc": "필요한 제어 수준에 따라 Fast, Advanced, Pipeline + Surrogate, Workflow Studio 중 선택합니다.",
     "home.launchpad.loadRun": "기존 실행 불러오기",
     "home.launchpad.loadRunDesc": "현재 실행 목록에서 모니터링을 이어갑니다.",
     "home.launchpad.analyzeResults": "결과 분석",
@@ -5748,6 +5748,8 @@ function labelFromMap(value, map) {
 
 const TAB_KEY = "kbf.activeTab";
 const TAB_OPTIONS = ["home", "fast", "advanced", "evolution", "studio", "monitor", "cath", "rounds", "analyze", "mcp"];
+// Shown to administrators only; the server refuses the same features to others.
+const ADMIN_TABS = new Set(["evolution", "cath"]);
 const tabButtons = Array.from(document.querySelectorAll("#appSidebar .tab-btn"));
 const tabPanels = Array.from(document.querySelectorAll("#appShell .tab-panel"));
 const langButtons = Array.from(document.querySelectorAll(".lang-btn"));
@@ -12621,6 +12623,7 @@ function normalizeTab(value) {
     .trim()
     .toLowerCase();
   if (raw === "setup") return "advanced";
+  if (ADMIN_TABS.has(raw) && !isAdminUser()) return "home";
   if (TAB_OPTIONS.includes(raw)) return raw;
   return "home";
 }
@@ -12690,17 +12693,28 @@ function tutorialSectionById(sectionId = "all") {
   return TUTORIAL_SECTIONS.find((section) => section.id === sectionId) || TUTORIAL_SECTIONS[0];
 }
 
+function tutorialStepAvailable(step) {
+  return !ADMIN_TABS.has(step?.tab) || isAdminUser();
+}
+
+function availableTutorialIndexes() {
+  return TUTORIAL_STEPS.reduce((acc, step, index) => {
+    if (tutorialStepAvailable(step)) acc.push(index);
+    return acc;
+  }, []);
+}
+
 function tutorialIndexesForSection(sectionId = "all") {
   const section = tutorialSectionById(sectionId);
   if (!section || section.id === "all" || !Array.isArray(section.stepIds) || !section.stepIds.length) {
-    return TUTORIAL_STEPS.map((_step, index) => index);
+    return availableTutorialIndexes();
   }
   const wanted = new Set(section.stepIds);
   const indexes = TUTORIAL_STEPS.reduce((acc, step, index) => {
-    if (wanted.has(step.id)) acc.push(index);
+    if (wanted.has(step.id) && tutorialStepAvailable(step)) acc.push(index);
     return acc;
   }, []);
-  return indexes.length ? indexes : TUTORIAL_STEPS.map((_step, index) => index);
+  return indexes.length ? indexes : availableTutorialIndexes();
 }
 
 function currentTutorialSequence() {
@@ -12790,7 +12804,7 @@ function renderTutorialDots() {
 function renderTutorialContents() {
   if (!el.tutorialContents) return;
   el.tutorialContents.replaceChildren();
-  TUTORIAL_SECTIONS.forEach((section) => {
+  TUTORIAL_SECTIONS.filter((section) => !ADMIN_TABS.has(section.id) || isAdminUser()).forEach((section) => {
     const btn = document.createElement("button");
     btn.type = "button";
     btn.className = "tutorial-content-btn";
@@ -14092,6 +14106,7 @@ function showChat() {
 function updateAdminUI() {
   const isAdmin = isAdminUser();
   const canUseModelProviderSettings = canUseModelProviders();
+  document.querySelectorAll("[data-admin-only]").forEach((node) => node.classList.toggle("hidden", !isAdmin));
   if (el.runpodAdminBtn) {
     el.runpodAdminBtn.classList.toggle("hidden", !canUseModelProviderSettings);
   }
@@ -19789,7 +19804,7 @@ function renderQuestions(questions) {
   const appendEvolutionBoard = () => {
     const evolutionIds = Array.from(evolutionQuestionIds);
     const evolutionQuestions = normalizedQuestions.filter((q) => evolutionIds.includes(q.id));
-    if (!evolutionQuestions.length) return;
+    if (!evolutionQuestions.length || !isAdminUser()) return;
 
     const card = document.createElement("div");
     card.className = "question-card parameter-board evolution-board";

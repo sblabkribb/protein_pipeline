@@ -4,7 +4,7 @@
 // 만든 계획을 그리고, 사람이 고친 값을 되돌려줄 뿐이다. 근거 문구를 프런트에서
 // 지어내면 근거 추적이 깨지므로 서버가 준 것만 표시한다.
 
-import { apiBase, callTool, errorText, storedUserName } from "./guided/api.js";
+import { apiBase, authHeaders, callTool, errorText, storedUserName } from "./guided/api.js";
 import {
   currentRoute,
   loadRegistry,
@@ -105,6 +105,32 @@ export function setSignedOut(message) {
   updateTopbarChips({
     runId: runState.runId, state: lastKnown.state, stage: lastKnown.stage,
   });
+}
+
+// 아직 완성되지 않은 화면이라 관리자에게만 연다. 역할은 저장된 사용자 정보가
+// 아니라 서버에 묻는다. 서버도 이 화면의 전용 도구를 같은 기준으로 거부한다.
+async function openWorkspace() {
+  let res = null;
+  let payload = null;
+  try {
+    res = await fetch(`${apiBase()}/auth/me`, { credentials: "include", headers: { ...authHeaders() } });
+    payload = await res.json().catch(() => null);
+  } catch (_err) {
+    setSignedOut("서버에 연결하지 못했습니다. 잠시 후 새로고침해 주세요.");
+    return;
+  }
+  const user = res.ok && payload && payload.ok ? payload.user : null;
+  if (!user) {
+    setSignedOut("");
+    return;
+  }
+  if (user.role !== "admin") {
+    setSignedOut("목표 기반 설계는 준비 중이라 관리자만 사용할 수 있습니다.");
+    document.getElementById("whoami").textContent = user.username || "";
+    return;
+  }
+  setSignedIn(user.username || user.name || storedUserName());
+  boot();
 }
 
 async function signIn(username, password) {
@@ -1164,12 +1190,11 @@ if (typeof document !== "undefined") {
     error.textContent = "";
     button.disabled = true;
     try {
-      const user = await signIn(
+      await signIn(
         document.getElementById("loginUser").value.trim(),
         document.getElementById("loginPass").value,
       );
-      setSignedIn((user && (user.username || user.name)) || storedUserName());
-      boot();
+      await openWorkspace();
     } catch (err) {
       error.textContent = err.message;
     } finally {
@@ -1177,12 +1202,7 @@ if (typeof document !== "undefined") {
     }
   });
 
-  if (localStorage.getItem("kbf.token")) {
-    setSignedIn(storedUserName());
-    boot();
-  } else {
-    setSignedOut("");
-  }
+  openWorkspace();
 }
 
 export { collectObjective, decisionNode, evidenceNode, formatSeconds, stageRow } from "./guided/plan.js";

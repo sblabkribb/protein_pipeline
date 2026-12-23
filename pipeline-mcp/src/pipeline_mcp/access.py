@@ -79,6 +79,20 @@ def require_run_arguments(user: dict[str, Any] | None, arguments: dict[str, Any]
                 require_run_access(user, str(item).strip())
 
 
+def require_feature_access(user: dict[str, Any] | None, arguments: dict[str, Any]) -> None:
+    """Evolution is not finished, so only administrators may start it.
+
+    Runs that already exist stay readable; this only looks at the request to
+    start one. Anything that is not plainly "off" counts as asking for it.
+    """
+    if user is None or is_admin(user):
+        return
+    value = arguments.get("evolution_mode")
+    if value is None or str(value).strip().lower() in {"", "0", "0.0", "false", "no", "n", "off", "none"}:
+        return
+    raise AuthError("Evolution is available to administrators only")
+
+
 def user_storage_key(user: dict[str, Any] | None) -> str:
     """Directory-safe key that is distinct for every username."""
     username = str((user or {}).get("username") or "")

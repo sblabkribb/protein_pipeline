@@ -19,6 +19,7 @@ import zipfile
 from . import mcp_skills
 from .access import nested_prefixes
 from .access import require_run_access
+from .access import require_feature_access
 from .access import require_run_arguments
 from .access import run_visible
 from .storage import new_run_id
@@ -77,6 +78,16 @@ _ADMIN_ONLY_TOOLS = {
     "pipeline.runpod_update_endpoint",
     "pipeline.runpod_list_billing",
     "pipeline.runpod_get_history",
+    # Goal-based design (guided.html) is still being built.
+    "pipeline.plan_from_objective",
+    "pipeline.explain_plan",
+    "pipeline.discuss_plan",
+    "pipeline.approve_plan",
+    "pipeline.intake_chat",
+    "pipeline.plan_council",
+    "pipeline.list_council_skills",
+    "pipeline.save_council_skill",
+    "pipeline.reset_council_skill",
 }
 
 _USER_PROVIDER_SCOPED_TOOLS = {
@@ -713,6 +724,7 @@ class Handler(BaseHTTPRequestHandler):
             else:
                 arguments["run_id"] = new_run_id(prefix)
         require_run_arguments(self._access_user(user), arguments)
+        require_feature_access(user, arguments)
         if name in {
             "pipeline.run",
             "pipeline.preflight",

@@ -27,6 +27,7 @@ from .bio.sdf import append_ligand_pdb
 from .bio.sdf import sdf_to_pdb
 from .bio.structure_fetch import resolve_structure_input
 from .access import can_manage_models
+from .access import require_feature_access
 from .access import require_run_arguments
 from .access import run_visible
 from .access import user_storage_key
@@ -303,6 +304,7 @@ def _chat_send_tool(runner, arguments: dict) -> dict:
             call_args = dict(args or {})
             call_args.pop("user", None)
             require_run_arguments(user, call_args)
+            require_feature_access(user, call_args)
             if user is not None:
                 call_args["user"] = user
             return dispatcher.call_tool(real, call_args)

@@ -98,3 +98,15 @@ test("pages load fonts from this site", () => {
 test("signing out of the guided page ends the server session", () => {
   assert.match(read("guided.js"), /async function signOut\(\)[\s\S]*?\/auth\/logout/);
 });
+
+test("unfinished features are marked admin-only everywhere they are offered", () => {
+  const html = read("index.html");
+  for (const anchor of ['href="./guided.html"', 'id="tabBtnEvolution"', 'data-experiment-target="evolution"', 'id="homeContinueRoundBtn"']) {
+    const at = html.indexOf(anchor);
+    const tag = html.slice(html.lastIndexOf("<", at), html.indexOf(">", at));
+    assert.match(tag, /data-admin-only/, anchor);
+    assert.match(tag, /class="[^"]*\bhidden\b/, anchor);
+  }
+  assert.match(app, /ADMIN_TABS\.has\(raw\) && !isAdminUser\(\)\) return "home"/);
+  assert.match(read("guided.js"), /user\.role !== "admin"/);
+});
