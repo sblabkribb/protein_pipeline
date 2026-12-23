@@ -1090,6 +1090,8 @@ const el = {
   refreshRunsBtn: document.getElementById("refreshRunsBtn"),
   clearMonitorMessages: document.getElementById("clearMonitorMessages"),
   clearMonitorMessagesMonitor: document.getElementById("clearMonitorMessagesMonitor"),
+  placerResultCard: document.getElementById("placerResultCard"),
+  placerResultBody: document.getElementById("placerResultBody"),
   artifactList: document.getElementById("artifactList"),
   artifactFilter: document.getElementById("artifactFilter"),
   artifactStageFilter: document.getElementById("artifactStageFilter"),
@@ -2817,6 +2819,18 @@ const I18N = {
     "agent.loading": "Loading agent panel...",
     "agent.empty": "No agent events yet.",
     "agent.failed": "Agent panel load failed: {error}",
+    "placerResult.title": "Binding site score (PLACER)",
+    "placerResult.note": "PLACER's own confidence in where the ligand sits. It is recorded for reference and does not change which designs the run selected.",
+    "placerResult.summary": "scored {scored}, trustworthy {trustworthy} (cutoff {cutoff} \u00c5)",
+    "placerResult.design": "Design",
+    "placerResult.prmsd": "prmsd (\u00c5)",
+    "placerResult.verdict": "Verdict",
+    "placerResult.pass": "trustworthy",
+    "placerResult.fail": "above the cutoff",
+    "placerResult.none": "No design was scored.",
+    "placerResult.error.noModel": "No AF2 model for this design.",
+    "placerResult.error.unreadable": "The AF2 model could not be read.",
+    "placerResult.error.noGraft": "The target's ligand could not be placed on this model.",
     "artifacts.title": "Artifacts",
     "artifacts.desc": "Filter outputs from the run.",
     "artifacts.download": "Download",
@@ -4578,6 +4592,18 @@ const I18N = {
     "agent.loading": "에이전트 패널 불러오는 중...",
     "agent.empty": "아직 에이전트 이벤트가 없습니다.",
     "agent.failed": "에이전트 패널 로드 실패: {error}",
+    "placerResult.title": "결합 부위 점수 (PLACER)",
+    "placerResult.note": "PLACER가 리간드 위치를 얼마나 확신하는지 나타냅니다. 참고용으로만 기록되며, 이 실행이 고른 설계를 바꾸지 않습니다.",
+    "placerResult.summary": "점수 낸 설계 {scored}개 중 {trustworthy}개가 기준을 통과했습니다 (기준값 {cutoff} \u00c5)",
+    "placerResult.design": "설계",
+    "placerResult.prmsd": "prmsd (\u00c5)",
+    "placerResult.verdict": "판정",
+    "placerResult.pass": "믿을 만함",
+    "placerResult.fail": "기준값 초과",
+    "placerResult.none": "점수를 낸 설계가 없습니다.",
+    "placerResult.error.noModel": "이 설계에는 AF2 모델이 없습니다.",
+    "placerResult.error.unreadable": "AF2 모델을 읽지 못했습니다.",
+    "placerResult.error.noGraft": "표적의 리간드를 이 모델에 앉히지 못했습니다.",
     "artifacts.title": "아티팩트",
     "artifacts.desc": "실행 결과 아티팩트를 필터링합니다.",
     "artifacts.download": "다운로드",
@@ -26871,9 +26897,143 @@ async function refreshArtifacts(options = {}) {
     }
     markArtifactsRefreshed(runId);
     renderCopilotContext();
+    void renderPlacerResults(runId);
   } catch (err) {
     setMessage(t("artifact.error", { error: err.message }), "ai");
   }
+}
+
+// PLACER writes one file per conservation tier. The run's own result keeps the
+// same numbers, but the monitor only has the artifact list to work from, so the
+// card reads the files.
+function placerResultPaths(artifacts) {
+  return (artifacts || [])
+    .map((item) => String(item?.path || ""))
+    .filter((path) => /^placer\/tier_[^/]+\.json$/.test(path))
+    .sort();
+}
+
+// The stage records its reasons in English. Say the common ones in the reader's
+// language and fall back to the raw text for anything the worker itself returned.
+function placerErrorText(reason) {
+  if (reason.startsWith("no AF2 model")) return t("placerResult.error.noModel");
+  if (reason.startsWith("could not read the AF2 model")) return t("placerResult.error.unreadable");
+  if (reason.startsWith("could not place the target's ligand")) return t("placerResult.error.noGraft");
+  return reason;
+}
+
+function placerCandidateRow(entry, cutoff) {
+  const row = document.createElement("tr");
+  const id = document.createElement("td");
+  id.textContent = String(entry?.id || "-");
+  row.appendChild(id);
+
+  const prmsd = document.createElement("td");
+  const summary = entry && typeof entry.summary === "object" ? entry.summary : null;
+  const value = summary && Number.isFinite(Number(summary.prmsd)) ? Number(summary.prmsd) : null;
+  prmsd.textContent = value === null ? "-" : value.toFixed(2);
+  prmsd.className = "placer-number";
+  row.appendChild(prmsd);
+
+  const verdict = document.createElement("td");
+  if (entry && entry.error) {
+    verdict.textContent = placerErrorText(String(entry.error));
+    verdict.className = "placer-verdict placer-verdict-error";
+  } else if (value === null) {
+    verdict.textContent = "-";
+  } else {
+    const trustworthy = value < cutoff;
+    verdict.textContent = t(trustworthy ? "placerResult.pass" : "placerResult.fail");
+    verdict.className = `placer-verdict ${trustworthy ? "placer-verdict-pass" : "placer-verdict-fail"}`;
+  }
+  row.appendChild(verdict);
+  return row;
+}
+
+function placerTierSection(tierPayload, path) {
+  const section = document.createElement("div");
+  section.className = "placer-tier";
+
+  const cutoff = Number.isFinite(Number(tierPayload?.prmsd_cutoff))
+    ? Number(tierPayload.prmsd_cutoff)
+    : 2;
+  const scored = Number(tierPayload?.scored_count || 0);
+  const trustworthy = Number(tierPayload?.trustworthy_count || 0);
+
+  const head = document.createElement("div");
+  head.className = "placer-tier-head";
+  const name = document.createElement("strong");
+  name.textContent = String(path).replace(/^placer\//, "").replace(/\.json$/, "");
+  head.appendChild(name);
+  const summary = document.createElement("span");
+  summary.className = "placer-tier-summary";
+  summary.textContent = t("placerResult.summary", {
+    scored: String(scored),
+    trustworthy: String(trustworthy),
+    cutoff: cutoff.toFixed(1),
+  });
+  head.appendChild(summary);
+  section.appendChild(head);
+
+  const candidates = Array.isArray(tierPayload?.candidates) ? tierPayload.candidates : [];
+  if (!candidates.length) {
+    const empty = document.createElement("div");
+    empty.className = "placer-empty";
+    empty.textContent = t("placerResult.none");
+    section.appendChild(empty);
+    return section;
+  }
+
+  const table = document.createElement("table");
+  table.className = "placer-table";
+  const header = document.createElement("tr");
+  for (const key of ["placerResult.design", "placerResult.prmsd", "placerResult.verdict"]) {
+    const cell = document.createElement("th");
+    cell.textContent = t(key);
+    header.appendChild(cell);
+  }
+  table.appendChild(header);
+  for (const entry of candidates) table.appendChild(placerCandidateRow(entry, cutoff));
+  section.appendChild(table);
+  return section;
+}
+
+async function renderPlacerResults(runId) {
+  const card = el.placerResultCard;
+  const body = el.placerResultBody;
+  if (!card || !body) return;
+  const paths = placerResultPaths(state.artifacts);
+  if (!paths.length) {
+    card.hidden = true;
+    body.replaceChildren();
+    return;
+  }
+  const sections = [];
+  for (const path of paths) {
+    try {
+      const result = await apiCall("pipeline.read_artifact", {
+        run_id: runId,
+        path,
+        max_bytes: 2_000_000,
+      });
+      const text = typeof result?.text === "string" ? result.text : "";
+      if (!text.trim()) continue;
+      sections.push(placerTierSection(JSON.parse(text), path));
+    } catch (_err) {
+      // One unreadable tier file should not hide the others.
+    }
+  }
+  if (runId !== String(state.currentRunId || "").trim()) return;
+  if (!sections.length) {
+    card.hidden = true;
+    body.replaceChildren();
+    return;
+  }
+  const note = document.createElement("div");
+  note.className = "placer-note";
+  note.textContent = t("placerResult.note");
+  body.replaceChildren(note, ...sections);
+  card.hidden = false;
 }
 
 function renderAgentPanel(items) {

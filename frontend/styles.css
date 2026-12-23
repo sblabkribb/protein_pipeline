@@ -7588,3 +7588,72 @@ textarea:focus-visible {
     grid-template-columns: 1fr;
   }
 }
+
+/* PLACER's binding-site scores, shown in the monitor under the run status. */
+.placer-result-card {
+  margin-top: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--brand-wash);
+}
+.placer-note {
+  margin: 4px 0 10px;
+  font-size: 12px;
+  color: var(--text-muted);
+  line-height: 1.5;
+}
+.placer-tier + .placer-tier {
+  margin-top: 14px;
+}
+.placer-tier-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: baseline;
+  margin-bottom: 6px;
+}
+.placer-tier-summary {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+.placer-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  background: #fff;
+  border-radius: 8px;
+  overflow: hidden;
+}
+.placer-table th,
+.placer-table td {
+  padding: 6px 10px;
+  text-align: left;
+  border-bottom: 1px solid var(--line);
+}
+.placer-table th {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+.placer-table tr:last-child td {
+  border-bottom: none;
+}
+.placer-number {
+  font-variant-numeric: tabular-nums;
+}
+.placer-verdict-pass {
+  color: #15803d;
+  font-weight: 600;
+}
+.placer-verdict-fail {
+  color: var(--text-muted);
+}
+.placer-verdict-error {
+  color: #b91c1c;
+  font-size: 12px;
+}
+.placer-empty {
+  font-size: 13px;
+  color: var(--text-muted);
+}

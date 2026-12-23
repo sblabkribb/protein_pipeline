@@ -597,3 +597,18 @@ test("Workflow Studio offers BioEmu2, LigandMPNN and PLACER with its other stage
   assert.match(src, /state\.answers\.placer_validate === true\)\s*\{\s*\n\s*appendWorkflowTextSetting\("placer_ligand"/);
   assert.match(src, /if \(id === "placer_validate"\) rerenderFn\(\)/);
 });
+
+test("the monitor shows PLACER's binding-site scores without trusting the file's text as markup", () => {
+  const src = readFileSync(new URL("../app.js", import.meta.url), "utf8");
+  // Every value from the result file reaches the page as text, never as markup.
+  const card = src.slice(src.indexOf("function placerCandidateRow("), src.indexOf("async function renderPlacerResults("));
+  assert.ok(!/innerHTML/.test(card), "the card must not build markup from the file");
+  assert.match(card, /id\.textContent = String\(entry\?\.id \|\| "-"\)/);
+  assert.match(card, /verdict\.textContent = placerErrorText\(String\(entry\.error\)\)/);
+  // Only the run's own PLACER files are read.
+  assert.match(src, /\/\^placer\\\/tier_\[\^\/\]\+\\\.json\$\//);
+  // Both languages carry the card's text.
+  for (const key of ["placerResult.title", "placerResult.summary", "placerResult.pass", "placerResult.error.noModel"]) {
+    assert.equal((src.match(new RegExp(`"${key.replace(".", "\\.")}":`, "g")) || []).length, 2, `${key} needs EN and KO`);
+  }
+});
