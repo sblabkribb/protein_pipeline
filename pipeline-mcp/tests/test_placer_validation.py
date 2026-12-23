@@ -220,3 +220,39 @@ def test_the_run_tool_carries_the_settings(tmp_path):
 def test_an_unknown_rerank_is_refused():
     with pytest.raises(ValueError):
         pipeline_request_from_args({"target_fasta": "MKT", "placer_rerank": "made_up"})
+
+
+def test_a_run_that_stopped_before_af2_says_so(tmp_path):
+    # Workflow Studio runs one stage at a time, so an early stage has no
+    # AF2 models for PLACER to score.
+    early = TierResult(
+        tier=0.5,
+        fixed_positions={},
+        proteinmpnn_native=None,
+        proteinmpnn_samples=[],
+        af2_selected_ids=[],
+        af2_dir=None,
+    )
+    tiers, error = _run(tmp_path, [early], client=_FakePlacer())
+    assert error is not None
+    assert "before AF2" in error
+    assert tiers[0].placer is None
+
+
+def test_the_workflow_mode_carries_the_settings(tmp_path):
+    # Studio submits each stage through pipeline.run, so the same arguments
+    # have to survive a run that stops at af2.
+    request = pipeline_request_from_args(
+        {
+            "target_fasta": "AAAA",
+            "stop_after": "af2",
+            "placer_validate": True,
+            "placer_max_candidates": 3,
+            "bioemu_v2": True,
+            "ligandmpnn_use": True,
+        }
+    )
+    assert request.placer_validate is True
+    assert request.placer_max_candidates == 3
+    assert request.bioemu_model_name == "bioemu2"
+    assert request.ligandmpnn_use is True

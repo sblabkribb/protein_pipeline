@@ -586,3 +586,14 @@ test("both languages describe the PLACER validation stage", () => {
   assert.equal(source.match(/"question\.placerMaxCandidates\.help":/g)?.length, 2);
   assert.match(source, /"choice\.placerValidate\.on": "PLACER로 점수 내기"/);
 });
+
+test("Workflow Studio offers BioEmu2, LigandMPNN and PLACER with its other stage settings", () => {
+  const src = readFileSync(new URL("../app.js", import.meta.url), "utf8");
+  // Each switch sits with the stage it belongs to.
+  assert.match(src, /bioemu_max_return_structures[\s\S]{0,200}appendWorkflowToggleSetting\("bioemu_v2", false\)/);
+  assert.match(src, /num_seq_per_tier[\s\S]{0,200}appendWorkflowToggleSetting\("ligandmpnn_use", false\)/);
+  assert.match(src, /appendWorkflowToggleSetting\("relax_enabled", true\);\s*\n\s*appendWorkflowToggleSetting\("placer_validate", false\)/);
+  // PLACER's own settings appear only once it is switched on.
+  assert.match(src, /state\.answers\.placer_validate === true\)\s*\{\s*\n\s*appendWorkflowTextSetting\("placer_ligand"/);
+  assert.match(src, /if \(id === "placer_validate"\) rerenderFn\(\)/);
+});

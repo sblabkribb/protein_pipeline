@@ -3779,6 +3779,12 @@ def _run_placer_validation(
         )
     if not target_pdb_text.strip():
         return tier_results, "placer_validate needs target_pdb, which this run does not have"
+    if not any(tier.af2_dir for tier in tier_results):
+        # A Studio stage that stops before AF2 has no models to score.
+        return tier_results, (
+            "PLACER scores AF2 models, and this run stopped before AF2; "
+            "run at least as far as the af2 stage"
+        )
 
     placer_dir = _ensure_dir(Path(paths.root) / "placer")
     budget = int(request.placer_max_candidates or 0)
@@ -12755,6 +12761,10 @@ class PipelineRunner:
                             af2=af2_result,
                             af2_selected_ids=af2_selected_ids,
                             relax_selected_ids=relax_selected_ids,
+                            # Studio runs stop here, and so does any run with
+                            # novelty switched off. PLACER still needs to find
+                            # the models it scores.
+                            af2_dir=str(af2_dir),
                         )
                     )
                     continue
@@ -12976,7 +12986,20 @@ class PipelineRunner:
             if pooled_surrogate_contexts:
                 _run_pooled_tier_surrogate_triage(pooled_surrogate_contexts)
 
-            if request.placer_validate and not request.dry_run:
+            if (
+                request.placer_validate
+                and not request.dry_run
+                and not any(tier.af2_dir for tier in tier_results)
+            ):
+                # A Studio stage that stops before AF2 has nothing to score.
+                # That is the normal course of a stepped run, not a failure.
+                set_status(
+                    paths,
+                    stage="placer",
+                    state="completed",
+                    detail="skipped: this run stopped before AF2",
+                )
+            elif request.placer_validate and not request.dry_run:
                 _ensure_not_cancelled(stage="placer")
                 set_status(paths, stage="placer", state="running")
                 try:

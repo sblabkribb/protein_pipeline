@@ -16889,6 +16889,30 @@ function buildWorkflowDesignerCard({
     }
     settingsGrid.appendChild(field);
   };
+  const appendWorkflowTextSetting = (id, fallback = "") => {
+    if (typeof state.answers[id] !== "string") state.answers[id] = String(fallback);
+    const field = document.createElement("label");
+    field.className = "workflow-setting-field";
+    const label = document.createElement("span");
+    label.className = "workflow-setting-label";
+    label.textContent = workflowQuestionLabel(id);
+    const input = document.createElement("input");
+    input.type = "text";
+    input.value = state.answers[id];
+    input.addEventListener("input", () => {
+      state.answers[id] = input.value;
+    });
+    field.appendChild(label);
+    field.appendChild(input);
+    const helpText = workflowQuestionHelp(id);
+    if (helpText) {
+      const helpNode = document.createElement("span");
+      helpNode.className = "workflow-setting-help";
+      helpNode.textContent = helpText;
+      field.appendChild(helpNode);
+    }
+    settingsGrid.appendChild(field);
+  };
   const appendWorkflowToggleSetting = (id, fallback = false) => {
     if (typeof state.answers[id] !== "boolean") state.answers[id] = Boolean(fallback);
     const field = document.createElement("label");
@@ -16904,6 +16928,8 @@ function buildWorkflowDesignerCard({
         }
         rerenderFn();
       }
+      // PLACER's own settings only make sense once it is switched on.
+      if (id === "placer_validate") rerenderFn();
     });
     const label = document.createElement("span");
     label.className = "workflow-setting-label";
@@ -16969,9 +16995,11 @@ function buildWorkflowDesignerCard({
   if (nodes.includes("bioemu")) {
     appendWorkflowNumberSetting("bioemu_num_samples", 50, { min: 1, step: 1 });
     appendWorkflowNumberSetting("bioemu_max_return_structures", 10, { min: 1, step: 1 });
+    appendWorkflowToggleSetting("bioemu_v2", false);
   }
   if (nodes.includes("design")) {
     appendWorkflowNumberSetting("num_seq_per_tier", 2, { min: 1, step: 1 });
+    appendWorkflowToggleSetting("ligandmpnn_use", false);
   }
   if (nodes.includes("af2")) {
     appendWorkflowNumberSetting("af2_max_candidates_per_tier", 0, { min: 0, step: 1 });
@@ -16982,6 +17010,17 @@ function buildWorkflowDesignerCard({
       appendWorkflowNumberSetting("surrogate_triage_top_k", 20, { min: 1, step: 1 });
     }
     appendWorkflowToggleSetting("relax_enabled", true);
+    appendWorkflowToggleSetting("placer_validate", false);
+    if (state.answers.placer_validate === true) {
+      appendWorkflowTextSetting("placer_ligand", "");
+      appendWorkflowNumberSetting("placer_max_candidates", 10, { min: 0, step: 1 });
+      appendWorkflowNumberSetting("placer_n_samples", 50, { min: 1, step: 1 });
+      appendWorkflowNumberSetting("placer_prmsd_cutoff", 2, {
+        min: 0,
+        step: 0.1,
+        integer: false,
+      });
+    }
   }
   if (nodes.includes("novelty")) {
     appendWorkflowToggleSetting("wt_compare", true);
