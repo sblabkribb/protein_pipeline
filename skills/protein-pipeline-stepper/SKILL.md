@@ -160,7 +160,10 @@ Use these argument shapes when calling `pipeline.run`:
   - Optionally: `design_chains`, `seed`, `sampling_temp`, `batch_size`
   - **LigandMPNN alongside ProteinMPNN**: `ligandmpnn_use=true` designs each backbone with LigandMPNN as well. LigandMPNN sees the ligands, metals and nucleic acids in the same PDB file, which ProteinMPNN does not, so it **adds** designs rather than replacing them — the two sets are pooled and filtered together. Its ids carry an `lm` prefix (`lm1`, `lm2`) and its samples are tagged with their source.
     - Optional: `ligandmpnn_num_seq_per_tier` (0 means the same as `num_seq_per_tier`), `ligandmpnn_model_type` (`ligand_mpnn` default; also `protein_mpnn`, `soluble_mpnn`, `global_label_membrane_mpnn`, `per_residue_label_membrane_mpnn`), `ligandmpnn_ligand_cutoff` (angstrom, default 8.0), `ligandmpnn_use_atom_context` (default true; false designs without looking at the ligand, which is what ProteinMPNN does), `ligandmpnn_use_side_chain_context`, `ligandmpnn_sampling_temp`, `ligandmpnn_checkpoint`.
-    - **Do not merge its scores with ProteinMPNN's.** LigandMPNN reports `overall_confidence`, `ligand_confidence` and `seq_rec`, where **higher is better**; ProteinMPNN's `score` is **lower is better**. Under one column name they read backwards.
+    - **Score the binding site at the end**: `placer_validate=true` runs PLACER on the designs the run selected, once AF2 has folded them. AF2 predicts the protein alone, so the ligand is carried over from `target_pdb` onto each model by superposition; a `target_pdb` with no ligand has nothing to score and the stage says so. Results land in `<run>/placer/tier_*.json` and in each tier's `placer` field: `prmsd_best`, `pass_rate` and `trustworthy` per candidate, plus `trustworthy_ids` for the tier.
+    - Optional: `placer_ligand` (empty reads the residue name off the carried-over ligand, which is what you want unless the target holds more than one), `placer_max_candidates` (default 10; each candidate is a separate PLACER call, so this is what the stage costs — 0 scores every selected design), `placer_n_samples` (default 50), `placer_prmsd_cutoff` (default 2.0), `placer_rerank`.
+    - It scores **selected** designs only — the relax selection when relax ran, otherwise the AF2 selection. It is a check on what the run chose, not a filter that changes the choice.
+  - **Do not merge its scores with ProteinMPNN's.** LigandMPNN reports `overall_confidence`, `ligand_confidence` and `seq_rec`, where **higher is better**; ProteinMPNN's `score` is **lower is better**. Under one column name they read backwards.
     - Its scores only mean something when the backbone actually holds a ligand. On a PDB with no ligand residues `ligand_confidence` comes back ~1.0 and tells you nothing.
   - If ligand coordinates are missing and you have a ligand description, set:
     - `diffdock_ligand_smiles` **or** `diffdock_ligand_sdf`
@@ -224,7 +227,7 @@ Run one model on its own (no full pipeline) when you only need a single computat
 | SoluProt | `pipeline.run` with `stop_after="soluprot"` and `target_pdb` (or `target_fasta` + AF2 configured) |
 | ColabFold / AlphaFold2 | `pipeline.run_af2` or `pipeline.af2_predict` (standalone), **or** `pipeline.run` with `stop_after="af2"` |
 | DiffDock | `pipeline.diffdock` or `pipeline.run_diffdock` (standalone) |
-| PLACER (ligand placement) | `pipeline.placer` (standalone). Scores how well a site holds a ligand that is **already in the structure** — it is not a `stop_after` stage |
+| PLACER (ligand placement) | `pipeline.placer` (standalone), or `placer_validate=true` on `pipeline.run` to score the designs a run selects. Either way it scores a ligand that is **already in the structure** — it is not a `stop_after` stage |
 
 ### Dedicated standalone tools
 
