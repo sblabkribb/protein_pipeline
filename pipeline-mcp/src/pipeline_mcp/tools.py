@@ -7838,7 +7838,12 @@ def pipeline_request_from_args(
         if str(args.get("bioemu_batch_size_100") or "").strip()
         else None
     )
-    bioemu_model_name = str(args.get("bioemu_model_name") or "bioemu-v1.1")
+    # The setup form sends the switch `bioemu_v2`, while the pipeline picks the
+    # model by name. An explicit name wins, so a caller can still ask for a
+    # particular build.
+    bioemu_model_name = str(args.get("bioemu_model_name") or "").strip()
+    if not bioemu_model_name:
+        bioemu_model_name = "bioemu2" if _as_bool(args.get("bioemu_v2"), False) else "bioemu-v1.1"
     bioemu_filter_samples = _as_bool(args.get("bioemu_filter_samples"), True)
     bioemu_base_seed = (
         _as_int(args.get("bioemu_base_seed"), 0)
@@ -8296,6 +8301,14 @@ def _pipeline_run_schema() -> dict[str, Any]:
             "bioemu_sequence": {"type": "string"},
             "bioemu_num_samples": {"type": "integer"},
             "bioemu_batch_size_100": {"type": "integer"},
+            "bioemu_v2": {
+                "type": "boolean",
+                "description": (
+                    "Use BioEmu2 for the ensemble instead of the default BioEmu v1.1. "
+                    "Same as passing bioemu_model_name=bioemu2; an explicit "
+                    "bioemu_model_name wins."
+                ),
+            },
             "bioemu_model_name": {
                 "type": "string",
                 "description": (

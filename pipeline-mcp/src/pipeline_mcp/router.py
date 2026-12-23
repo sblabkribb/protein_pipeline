@@ -130,6 +130,7 @@ _PROMPT_ALLOWED_KEYS = (
         "rfd3_cli_args",
         "bioemu_sequence",
         "bioemu_model_name",
+        "bioemu_v2",
         "diffdock_ligand_smiles",
         "diffdock_ligand_sdf",
         "diffdock_config",
