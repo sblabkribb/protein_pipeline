@@ -117,6 +117,15 @@ _SUMMARY_ARTIFACTS = (
 )
 DEFAULT_AF2_MAX_WORKERS = 1
 DEFAULT_RELAX_MAX_WORKERS = 4
+#: How many times the MSA search may be asked for before the run gives up on it.
+#: The GPU prefilter fails on roughly a quarter of calls and fails fast, so a
+#: couple of extra attempts cost seconds and turn a lost MSA into a slow one.
+#: Losing it is expensive: the run then falls back to the query alone, and every
+#: conservation tier downstream is built on nothing.
+MSA_SEARCH_ATTEMPTS = 3
+#: Seconds to wait before asking again. The failures seen so far are immediate
+#: and unrelated to load, so this is only to let a transient GPU state clear.
+MSA_SEARCH_RETRY_DELAY_S = 5.0
 _PARTIAL_RERUN_IGNORED_FIELDS = {
     "project_id",
     "round_id",
@@ -13375,16 +13384,34 @@ class PipelineRunner:
                     )
                     return tsv, a3m
 
-        out = self.mmseqs.search(
-            query_fasta=target_query_fasta,
-            target_db=request.mmseqs_target_db,
-            threads=request.mmseqs_threads,
-            use_gpu=request.mmseqs_use_gpu,
-            include_taxonomy=False,
-            return_a3m=True,
-            max_seqs=request.mmseqs_max_seqs,
-            on_job_id=on_job_id,
-        )
+        attempts = max(1, int(MSA_SEARCH_ATTEMPTS))
+        failures: list[str] = []
+        out: dict[str, Any] | None = None
+        for attempt in range(1, attempts + 1):
+            try:
+                out = self.mmseqs.search(
+                    query_fasta=target_query_fasta,
+                    target_db=request.mmseqs_target_db,
+                    threads=request.mmseqs_threads,
+                    use_gpu=request.mmseqs_use_gpu,
+                    include_taxonomy=False,
+                    return_a3m=True,
+                    max_seqs=request.mmseqs_max_seqs,
+                    on_job_id=on_job_id,
+                )
+            except ValueError:
+                # The caller asked for something the client refuses outright;
+                # asking again would only repeat the same refusal.
+                raise
+            except Exception as exc:
+                failures.append(f"attempt {attempt}: {exc}")
+                if attempt >= attempts:
+                    raise
+                time.sleep(max(0.0, float(MSA_SEARCH_RETRY_DELAY_S)))
+                continue
+            break
+        if out is None:  # pragma: no cover - the loop raises or sets out
+            raise RuntimeError("MMseqs search returned nothing")
         tsv = str(out.get("tsv") or "")
         a3m_b64 = out.get("a3m_gz_b64")
         if not a3m_b64:
@@ -13392,15 +13419,18 @@ class PipelineRunner:
         a3m = decode_a3m_gz_b64(str(a3m_b64))
         _write_text(tsv_path, tsv)
         _write_text(a3m_path, a3m)
-        write_json(
-            meta_path,
-            {
-                "request_hash": msa_request_hash,
-                "query_sha256": _sha256_text(target_query_fasta),
-                "query_length": len(parse_fasta(target_query_fasta)[0].sequence),
-                "cached": False,
-            },
-        )
+        meta: dict[str, Any] = {
+            "request_hash": msa_request_hash,
+            "query_sha256": _sha256_text(target_query_fasta),
+            "query_length": len(parse_fasta(target_query_fasta)[0].sequence),
+            "cached": False,
+        }
+        if failures:
+            # A run that only succeeded on a later attempt looks identical to a
+            # clean one otherwise, and the worker's flakiness is worth seeing.
+            meta["search_attempts"] = len(failures) + 1
+            meta["search_failures"] = failures
+        write_json(meta_path, meta)
         return tsv, a3m
 
     def _run_ligandmpnn(
