@@ -387,6 +387,20 @@ def _handle_search(payload: dict[str, Any], job_id: str) -> dict[str, Any]:
             cmd.extend(["--max-seqs", str(max_hits)])
         if use_gpu:
             cmd.extend(["--gpu", "1"])
+            if _bool_env("MMSEQS_USE_GPU_SERVER", False):
+                # Without a gpuserver every search batches the whole target DB
+                # onto the card itself, which is both slow and where the GPU
+                # prefilter intermittently died (libmarv dbbatching). A running
+                # `mmseqs gpuserver` on the same CUDA_VISIBLE_DEVICES holds the
+                # DB instead, so a search only sends its query.
+                cmd.extend(
+                    [
+                        "--gpu-server",
+                        "1",
+                        "--gpu-server-wait-timeout",
+                        str(_int_env("MMSEQS_GPU_SERVER_WAIT_S", 60, minimum=1) or 60),
+                    ]
+                )
         _run(cmd, timeout_s=timeout_s, job_id=job_id)
         tsv = result_path.read_text(encoding="utf-8", errors="replace") if result_path.exists() else ""
         return {
