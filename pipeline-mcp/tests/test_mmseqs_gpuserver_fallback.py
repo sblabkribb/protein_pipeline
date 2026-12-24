@@ -65,6 +65,9 @@ class MmseqsGpuServerFallbackTest(unittest.TestCase):
         self.enterContext(
             patch.object(worker, "_ensure_db", lambda *a, **k: Path("/db/uniref90_gpu"))
         )
+        # Most tests describe a host where a gpuserver is up; the ones about a
+        # dead one say so themselves.
+        self.enterContext(patch.object(worker, "_gpuserver_running", lambda: True))
 
     def tearDown(self):
         os.environ.clear()
@@ -115,6 +118,28 @@ class MmseqsGpuServerFallbackTest(unittest.TestCase):
         self._search(rec)
         self.assertEqual(len(rec.commands), 1)
         self.assertNotIn("--gpu-server", rec.commands[0])
+
+    def test_no_gpuserver_process_means_the_search_never_asks_for_one(self):
+        # A gpuserver killed without cleaning up leaves its /dev/shm segment
+        # behind, and mmseqs waits on that segment forever rather than timing
+        # out. Seeing no process is what keeps the search off that path: one
+        # plain GPU run, no server argument, nothing to hang on.
+        with patch.object(worker, "_gpuserver_running", lambda: False):
+            rec = _RunRecorder()
+            out = self._search(rec)
+        self.assertEqual(len(rec.commands), 1)
+        self.assertNotIn("--gpu-server", rec.commands[0])
+        self.assertIn("--gpu", rec.commands[0])
+        self.assertEqual(out["hit_count"], 1)
+
+    def test_a_wedged_pgrep_still_lets_the_search_run(self):
+        # If we cannot ask the process table, the search should go ahead on the
+        # server path: the timeout and the fallback are still behind it.
+        def boom(*_a, **_k):
+            raise OSError("pgrep missing")
+
+        with patch.object(worker.subprocess, "run", boom):
+            self.assertTrue(worker._gpuserver_running())
 
     def test_missing_gpuserver_is_told_apart_from_other_failures(self):
         self.assertTrue(worker._is_missing_gpuserver(GPUSERVER_FAILURE))

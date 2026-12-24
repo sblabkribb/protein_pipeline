@@ -90,6 +90,30 @@ def _bool_env(name: str, default: bool = False) -> bool:
     return raw in {"1", "true", "yes", "on"}
 
 
+def _gpuserver_running() -> bool:
+    """Is an `mmseqs gpuserver` process actually up on this machine?
+
+    --gpu-server-wait-timeout does not cover the case that matters. A gpuserver
+    killed without a chance to clean up leaves its /dev/shm segment behind, and
+    a search that finds that segment waits on a server nobody is running: it
+    never times out, so one stale file hangs every MSA on the host until
+    somebody notices. Asking the process table first is what keeps that from
+    happening; the timeout only handles a server that is still starting up.
+    """
+    try:
+        done = subprocess.run(
+            ["pgrep", "-f", "bin/mmseqs gpuserver"],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            timeout=10,
+        )
+    except Exception:
+        # pgrep missing or wedged: let the search try, the timeout and the
+        # fallback below still apply.
+        return True
+    return done.returncode == 0 and done.stdout.strip() != b""
+
+
 def _is_missing_gpuserver(exc: BaseException) -> bool:
     """Did this search fail only because no gpuserver answered?
 
@@ -404,7 +428,7 @@ def _handle_search(payload: dict[str, Any], job_id: str) -> dict[str, Any]:
             cmd.extend(["--max-seqs", str(max_hits)])
         if use_gpu:
             cmd.extend(["--gpu", "1"])
-        if use_gpu and _bool_env("MMSEQS_USE_GPU_SERVER", False):
+        if use_gpu and _bool_env("MMSEQS_USE_GPU_SERVER", False) and _gpuserver_running():
             # Without a gpuserver every search batches the whole target DB onto
             # the card itself, which is both slow and where the GPU prefilter
             # intermittently died (libmarv dbbatching). A running
