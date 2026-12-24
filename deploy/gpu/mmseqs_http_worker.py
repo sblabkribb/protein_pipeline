@@ -90,6 +90,23 @@ def _bool_env(name: str, default: bool = False) -> bool:
     return raw in {"1", "true", "yes", "on"}
 
 
+def _is_missing_gpuserver(exc: BaseException) -> bool:
+    """Did this search fail only because no gpuserver answered?
+
+    MMseqs prints `Waiting for \x60gpuserver\x60` and gives up at
+    --gpu-server-wait-timeout, so the word appears in what it wrote. Any other
+    failure is a real one and must not be retried a different way: it would
+    hide the cause behind a second, slower run.
+    """
+    return "gpuserver" in str(exc).lower()
+
+
+def _reset_dir(path: Path) -> None:
+    """Empty a directory so a second mmseqs run does not read the first's work."""
+    shutil.rmtree(path, ignore_errors=True)
+    path.mkdir(parents=True, exist_ok=True)
+
+
 def _cpu_count() -> int:
     return max(1, int(os.cpu_count() or 1))
 
@@ -387,21 +404,32 @@ def _handle_search(payload: dict[str, Any], job_id: str) -> dict[str, Any]:
             cmd.extend(["--max-seqs", str(max_hits)])
         if use_gpu:
             cmd.extend(["--gpu", "1"])
-            if _bool_env("MMSEQS_USE_GPU_SERVER", False):
-                # Without a gpuserver every search batches the whole target DB
-                # onto the card itself, which is both slow and where the GPU
-                # prefilter intermittently died (libmarv dbbatching). A running
-                # `mmseqs gpuserver` on the same CUDA_VISIBLE_DEVICES holds the
-                # DB instead, so a search only sends its query.
-                cmd.extend(
-                    [
-                        "--gpu-server",
-                        "1",
-                        "--gpu-server-wait-timeout",
-                        str(_int_env("MMSEQS_GPU_SERVER_WAIT_S", 60, minimum=1) or 60),
-                    ]
-                )
-        _run(cmd, timeout_s=timeout_s, job_id=job_id)
+        if use_gpu and _bool_env("MMSEQS_USE_GPU_SERVER", False):
+            # Without a gpuserver every search batches the whole target DB onto
+            # the card itself, which is both slow and where the GPU prefilter
+            # intermittently died (libmarv dbbatching). A running
+            # `mmseqs gpuserver` on the same CUDA_VISIBLE_DEVICES holds the DB
+            # instead, so a search only sends its query.
+            server_cmd = cmd + [
+                "--gpu-server",
+                "1",
+                "--gpu-server-wait-timeout",
+                str(_int_env("MMSEQS_GPU_SERVER_WAIT_S", 60, minimum=1) or 60),
+            ]
+            try:
+                _run(server_cmd, timeout_s=timeout_s, job_id=job_id)
+            except Exception as exc:
+                if not _is_missing_gpuserver(exc):
+                    raise
+                # The gpuserver holds the DB on a card other people also use, so
+                # it is meant to be taken down when they need the room, and it
+                # does not survive a reboot. Falling back keeps every search
+                # working while it is gone: slower, and back to the flaky
+                # batching, but not a lost alignment.
+                _reset_dir(mm_tmp)
+                _run(cmd, timeout_s=timeout_s, job_id=job_id)
+        else:
+            _run(cmd, timeout_s=timeout_s, job_id=job_id)
         tsv = result_path.read_text(encoding="utf-8", errors="replace") if result_path.exists() else ""
         return {
             "task": "search",
