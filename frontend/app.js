@@ -44,6 +44,8 @@ import {
   createWorkflowSessionId,
   createRunId,
   detectTargetKey,
+  ensureFastaText,
+  expandPositionTokens,
   displayArtifactPath,
   effectiveRfd3Mode,
   effectiveRfd3InputPdb,
@@ -921,6 +923,8 @@ const el = {
   fastTotalOutputInput: document.getElementById("fastTotalOutputInput"),
   fastSurrogateTriageToggle: document.getElementById("fastSurrogateTriageToggle"),
   fastRunBtn: document.getElementById("fastRunBtn"),
+  fastFixedPositionsField: document.getElementById("fastFixedPositionsField"),
+  fastFixedPositionsInput: document.getElementById("fastFixedPositionsInput"),
   fastOpenAdvancedBtn: document.getElementById("fastOpenAdvancedBtn"),
   surrogateTargetInput: document.getElementById("surrogateTargetInput"),
   surrogateTargetFile: document.getElementById("surrogateTargetFile"),
@@ -2558,6 +2562,9 @@ const I18N = {
     "fast.paste.label": "Direct text input",
     "fast.input.help": "Use raw FASTA, PDB, or mmCIF text only when you do not have a file.",
     "fast.input.placeholder": "Paste FASTA, PDB, or mmCIF text here.",
+    "fast.fixed.label": "Residues to keep",
+    "fast.fixed.help": "Required when the target is a sequence: the design stage would otherwise be free to rewrite every position. Give 1-based positions in the sequence you pasted, for example 12, 45, 67-70.",
+    "fast.fixed.placeholder": "12, 45, 67-70",
     "fast.note.label": "Run Notes",
     "fast.note.help": "Optional notes copied into the run prompt.",
     "fast.note.placeholder": "Optional notes for this launch.",
@@ -4472,6 +4479,9 @@ const I18N = {
     "fast.paste.label": "직접 입력",
     "fast.input.help": "파일이 없을 때만 FASTA, PDB 또는 mmCIF 원문을 직접 붙여넣으세요.",
     "fast.input.placeholder": "여기에 FASTA, PDB 또는 mmCIF 텍스트를 붙여넣으세요.",
+    "fast.fixed.label": "유지할 잔기",
+    "fast.fixed.help": "표적이 서열일 때는 반드시 적어야 합니다. 적지 않으면 설계 단계가 모든 자리를 다시 써도 되는 것으로 보기 때문입니다. 붙여 넣은 서열에서 1부터 센 번호를 적으면 됩니다. 예: 12, 45, 67-70",
+    "fast.fixed.placeholder": "12, 45, 67-70",
     "fast.note.label": "실행 메모",
     "fast.note.help": "선택 메모이며 run prompt로 함께 복사됩니다.",
     "fast.note.placeholder": "이 실행에 대한 메모를 선택적으로 남기세요.",
@@ -13699,6 +13709,9 @@ function buildFastLaunchPresetFromUi() {
     el.fastSurrogateTriageToggle?.querySelector('[data-fast-surrogate="true"]')?.classList.contains("selected") === true;
   return buildFastLaunchPreset({
     target_input: String(el.fastTargetInput?.value || "").trim(),
+    fixed_positions_extra: normalizeFixedPositionsValue(
+      String(el.fastFixedPositionsInput?.value || "").trim()
+    ),
     prompt: String(el.fastPromptInput?.value || "").trim(),
     selected_tiers: readFastSelectedTiers(),
     total_output_sequences: Number.parseInt(String(el.fastTotalOutputInput?.value || "").trim(), 10),
@@ -13706,7 +13719,18 @@ function buildFastLaunchPresetFromUi() {
   });
 }
 
+// A sequence carries no structure, so the design stage has nothing telling it
+// which residues to leave alone and the run is refused without them. The field
+// is shown exactly when it is needed, rather than asked for on every run.
+function updateFastFixedPositionsVisibility() {
+  if (!el.fastFixedPositionsField) return;
+  const targetInput = String(el.fastTargetInput?.value || "").trim();
+  const needed = Boolean(targetInput) && detectTargetKey(targetInput) === "target_fasta";
+  el.fastFixedPositionsField.hidden = !needed;
+}
+
 function updateFastTargetStatus({ fileName = "" } = {}) {
+  updateFastFixedPositionsVisibility();
   if (!el.fastTargetStatus) return;
   const targetInput = String(el.fastTargetInput?.value || "").trim();
   if (fileName) {
@@ -18605,18 +18629,14 @@ function parseFixedPositionsExtra(raw) {
       const parts = seg.split(":");
       const chain = (parts.shift() || "").trim();
       if (!chain) return;
-      const nums = splitAnswerList(parts.join(":"))
-        .map((v) => Number.parseInt(v, 10))
-        .filter((v) => Number.isFinite(v) && v > 0);
+      const nums = expandPositionTokens(splitAnswerList(parts.join(":")));
       if (nums.length) out[chain] = nums;
     });
     if (Object.keys(out).length) return { value: out, error: "" };
     return { value: "", error: "fixed_positions_extra chain list is empty." };
   }
 
-  const nums = splitAnswerList(text)
-    .map((v) => Number.parseInt(v, 10))
-    .filter((v) => Number.isFinite(v) && v > 0);
+  const nums = expandPositionTokens(splitAnswerList(text));
   if (nums.length) return { value: nums, error: "" };
   return { value: "", error: "fixed_positions_extra expects numbers or JSON." };
 }
@@ -21869,8 +21889,10 @@ async function runPreflight({ announce = true, mode: overrideMode = null, answer
   
   if (rawAnswers.target_input && !rawAnswers.target_pdb && !rawAnswers.target_fasta) {
     const key = detectTargetKey(rawAnswers.target_input) || "target_pdb";
-    rawAnswers[key] = rawAnswers.target_input;
+    rawAnswers[key] =
+      key === "target_fasta" ? ensureFastaText(rawAnswers.target_input) : rawAnswers.target_input;
   }
+  if (rawAnswers.target_fasta) rawAnswers.target_fasta = ensureFastaText(rawAnswers.target_fasta);
   delete rawAnswers.target_input;
   
   const effectiveMode = mode === "workflow" || mode === "surrogate" ? "pipeline" : mode;
@@ -22015,8 +22037,10 @@ async function runPipeline(overrideAnswers = null) {
   
   if (rawAnswers.target_input && !rawAnswers.target_pdb && !rawAnswers.target_fasta) {
     const key = detectTargetKey(rawAnswers.target_input) || "target_pdb";
-    rawAnswers[key] = rawAnswers.target_input;
+    rawAnswers[key] =
+      key === "target_fasta" ? ensureFastaText(rawAnswers.target_input) : rawAnswers.target_input;
   }
+  if (rawAnswers.target_fasta) rawAnswers.target_fasta = ensureFastaText(rawAnswers.target_fasta);
   delete rawAnswers.target_input;
   
   let workflowPlan = null;

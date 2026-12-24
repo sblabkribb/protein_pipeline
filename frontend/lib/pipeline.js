@@ -1737,6 +1737,31 @@ export function mergeRunInputs(answers) {
   return payload;
 }
 
+// Residue positions are written the way people write them, so "67-70" means
+// the four residues and not just the 67th. Without this a range quietly became
+// its first number, and the run fixed three residues fewer than it was told to.
+export function expandPositionTokens(tokens) {
+  const out = [];
+  (Array.isArray(tokens) ? tokens : []).forEach((token) => {
+    const text = String(token || "").trim();
+    if (!text) return;
+    const range = /^(\d+)\s*[-\u2013\u2014]\s*(\d+)$/.exec(text);
+    if (range) {
+      const from = Number.parseInt(range[1], 10);
+      const to = Number.parseInt(range[2], 10);
+      if (Number.isFinite(from) && Number.isFinite(to) && from > 0 && to > 0) {
+        const lo = Math.min(from, to);
+        const hi = Math.max(from, to);
+        for (let value = lo; value <= hi; value += 1) out.push(value);
+      }
+      return;
+    }
+    const value = Number.parseInt(text, 10);
+    if (Number.isFinite(value) && value > 0) out.push(value);
+  });
+  return out;
+}
+
 export function normalizeFixedPositionsExtraDraft(raw) {
   if (raw === null || raw === undefined || raw === "") return {};
   let parsed = raw;
@@ -1929,6 +1954,11 @@ export function buildFastLaunchPreset(draft = {}) {
       relax_enabled: source.relax_enabled !== false,
       selected_tiers: selectedTiers,
       num_seq_per_tier: numSeqPerTier,
+      // Only sent when the reader named positions: an empty map would read as
+      // "nothing is fixed" rather than "nothing was said".
+      ...(Object.keys(normalizeFixedPositionsExtraDraft(source.fixed_positions_extra)).length
+        ? { fixed_positions_extra: normalizeFixedPositionsExtraDraft(source.fixed_positions_extra) }
+        : {}),
       ...(surrogateEnabled
         ? {
             surrogate_triage_enabled: true,
@@ -2751,6 +2781,18 @@ export function detectTargetKey(text) {
     return "target_fasta";
   }
   return "target_pdb";
+}
+
+// A pasted sequence is a sequence, not a FASTA file: it carries no header, and
+// the backend's parser refuses a sequence line that comes before one. The text
+// the reader typed is kept exactly as it is; only the header line it never had
+// is added, so a run started from a plain sequence reaches the pipeline.
+export function ensureFastaText(text, header = "query") {
+  const trimmed = String(text || "").trim();
+  if (!trimmed) return "";
+  if (trimmed.startsWith(">")) return trimmed;
+  const name = String(header || "query").replace(/[\r\n]+/g, " ").trim() || "query";
+  return `>${name}\n${trimmed}`;
 }
 
 export function targetInputPdbText(answers = {}) {

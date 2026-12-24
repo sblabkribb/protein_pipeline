@@ -33,6 +33,8 @@ import {
   buildWorkflowStudioNodesFromRequest,
   buildWorkflowStudioEffectiveAnswers,
   buildFastLaunchPreset,
+  ensureFastaText,
+  expandPositionTokens,
   classifyDiffdockLigandContent,
   diffdockLigandSubmissionFields,
   withProjectRoundContext,
@@ -4213,4 +4215,51 @@ test("neither option disturbs BioEmu's own switch", () => {
   assert.equal(off.answers.bioemu_use, false);
   const on = buildFastLaunchPreset({ target_input: ">t\nMKV", bioemu_v2: true });
   assert.equal(on.answers.bioemu_use, true);
+});
+
+test("a pasted sequence is given the FASTA header the parser requires", () => {
+  // The backend refuses a sequence line that comes before a header, so a run
+  // started from a plain pasted sequence used to stop at preflight.
+  assert.equal(ensureFastaText("MDPSKDSK"), ">query\nMDPSKDSK");
+  assert.equal(ensureFastaText("  MDPS\nKDSK  "), ">query\nMDPS\nKDSK");
+  // Text that is already FASTA is left as it is, header and all.
+  assert.equal(ensureFastaText(">1stp_A|streptavidin\nMDPS"), ">1stp_A|streptavidin\nMDPS");
+  assert.equal(ensureFastaText(""), "");
+  assert.equal(ensureFastaText("   "), "");
+  assert.equal(ensureFastaText("MDPS", "1stp"), ">1stp\nMDPS");
+  // A header with newlines in it would break the format it is meant to open.
+  assert.equal(ensureFastaText("MDPS", "a\nb"), ">a b\nMDPS");
+});
+
+test("residue ranges are expanded instead of collapsing to their first number", () => {
+  assert.deepEqual(expandPositionTokens(["12", "45", "67-70"]), [12, 45, 67, 68, 69, 70]);
+  // Written backwards it still means the same four residues.
+  assert.deepEqual(expandPositionTokens(["70-67"]), [67, 68, 69, 70]);
+  assert.deepEqual(expandPositionTokens(["5-5"]), [5]);
+  // En and em dashes come from pasted documents.
+  assert.deepEqual(expandPositionTokens(["3\u20134"]), [3, 4]);
+  // Positions are 1-based, so nothing at or below zero is a position.
+  assert.deepEqual(expandPositionTokens(["0", "-5", "x", ""]), []);
+  assert.deepEqual(expandPositionTokens(null), []);
+});
+
+test("the fast launch preset sends fixed positions only when some were named", () => {
+  const seq = "MDPSKDSKAQ";
+  const withPositions = buildFastLaunchPreset({
+    target_input: seq,
+    selected_tiers: [50],
+    fixed_positions_extra: { "*": [12, 45] },
+  });
+  assert.deepEqual(withPositions.answers.fixed_positions_extra, { "*": [12, 45] });
+
+  // An empty map would tell the backend that nothing is fixed, which is not
+  // the same as the reader having said nothing.
+  const without = buildFastLaunchPreset({ target_input: seq, selected_tiers: [50] });
+  assert.equal("fixed_positions_extra" in without.answers, false);
+  const empty = buildFastLaunchPreset({
+    target_input: seq,
+    selected_tiers: [50],
+    fixed_positions_extra: {},
+  });
+  assert.equal("fixed_positions_extra" in empty.answers, false);
 });

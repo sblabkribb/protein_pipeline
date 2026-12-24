@@ -365,6 +365,20 @@
                       ></textarea>
                     </label>
                   </details>
+                  <label class="fast-field" id="fastFixedPositionsField" hidden>
+                    <span data-i18n="fast.fixed.label">Residues to keep</span>
+                    <small data-i18n="fast.fixed.help">
+                      Required when the target is a sequence: the design stage would otherwise be
+                      free to rewrite every position. Give 1-based positions in the sequence you
+                      pasted, for example 12, 45, 67-70.
+                    </small>
+                    <input
+                      id="fastFixedPositionsInput"
+                      type="text"
+                      placeholder="12, 45, 67-70"
+                      data-i18n-placeholder="fast.fixed.placeholder"
+                    />
+                  </label>
                   <label class="fast-field">
                     <span data-i18n="fast.note.label">Run Notes</span>
                     <small data-i18n="fast.note.help">Optional notes copied into the run prompt.</small>
@@ -2483,6 +2497,6 @@
     integrity="sha384-gCVNmzC8IyU7AmfDiNbHLpM9ac5VhQb2mfDURiTqHrnEcI2qp/JsQVeeEd3sLdfq"
     crossorigin="anonymous"
     referrerpolicy="no-referrer"></script>
-    <script type="module" src="./app.js?v=20261224_2"></script>
+    <script type="module" src="./app.js?v=20261224_3"></script>
   </body>
 </html>
