@@ -68,22 +68,53 @@ def require_safe_config_path(value: object, *, field: str) -> str:
     return text
 
 
-_ENV_NAME_RE = re.compile(r"[A-Z][A-Z0-9_]*")
-_ENV_DENIED_PREFIXES = ("LD_", "DYLD_", "PYTHON", "BASH", "NODE_", "PERL", "GIT_")
-_ENV_DENIED = {"PATH", "HOME", "SHELL", "IFS", "ENV", "PS4", "PROMPT_COMMAND"}
+#: The model settings a run may pass on. deploy/gpu/http_worker_inputs.py keeps
+#: the same list for the workers that receive them.
+ALLOWED_ENV = frozenset({"PYTORCH_CUDA_ALLOC_CONF", "XLA_PYTHON_CLIENT_PREALLOCATE"})
+_ENV_VALUE_RE = re.compile(r"[A-Za-z0-9_.,:=-]{0,256}")
 
 
 def require_safe_env(env: dict[str, str] | None, *, field: str) -> dict[str, str] | None:
-    """Settings for the model are fine; variables that load code are not."""
     for name, value in (env or {}).items():
-        if (
-            not _ENV_NAME_RE.fullmatch(name)
-            or name in _ENV_DENIED
-            or name.startswith(_ENV_DENIED_PREFIXES)
-            or any(ch in value for ch in "\r\n\x00")
-        ):
+        if name not in ALLOWED_ENV or not _ENV_VALUE_RE.fullmatch(value):
             raise ValueError(f"{field} contains a variable that is not allowed: {name[:64]}")
     return env
+
+
+#: What a BioEmu config may name as `_target_`; same list as the worker's.
+BIOEMU_CONFIG_TARGETS = frozenset(
+    {
+        "bioemu.denoiser.dpm_solver",
+        "bioemu.denoiser.heun_denoiser",
+        "bioemu.shortcuts.dpm_solver",
+        "bioemu.shortcuts.heun_denoiser",
+        "bioemu.steering.CaCaDistance",
+        "bioemu.steering.ChainBreakPotential",
+        "bioemu.steering.ChainClashPotential",
+        "bioemu.steering.FractionNativeContacts",
+        "bioemu.steering.LinearPotential",
+        "bioemu.steering.PairwiseClash",
+        "bioemu.steering.RMSD",
+        "bioemu.steering.UmbrellaPotential",
+        "bioemu.steering.dpm_fkc.dpm_solver_fkc",
+        "bioemu.steering.dpm_smc.dpm_solver_smc",
+    }
+)
+_CONFIG_TARGET_RE = re.compile(
+    r"""_target_["']?[ \t]*:[ \t]*["']?([A-Za-z0-9_.]+)["']?[ \t]*(?=$|[\r\n,}#])"""
+)
+
+
+def require_bioemu_config_text(value: str | None, *, field: str) -> str | None:
+    """A steering config may only name BioEmu's own components."""
+    if not value:
+        return None
+    if any(ch in value for ch in "\\&*!") or "${" in value:
+        raise ValueError(f"{field} must not contain escapes, anchors, aliases, tags or interpolation")
+    targets = _CONFIG_TARGET_RE.findall(value)
+    if len(targets) != value.count("_target_") or not BIOEMU_CONFIG_TARGETS.issuperset(targets):
+        raise ValueError(f"{field}: every _target_ must be a BioEmu denoiser or steering component")
+    return value
 
 
 def safe_file_stem(value: object, *, default: str) -> str:

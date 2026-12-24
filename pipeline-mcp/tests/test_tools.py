@@ -1201,7 +1201,7 @@ print("ok")
                 "bioemu_base_seed": 7,
                 "bioemu_steering_config_text": "guiding_potential:\n  type: harmonic\n",
                 "af2_max_candidates_per_tier": 5,
-                "bioemu_env": {"BIOEMU_COLABFOLD_DIR": "/runpod-volume/bioemu/colabfold"},
+                "bioemu_env": {"XLA_PYTHON_CLIENT_PREALLOCATE": "false"},
                 "ligand_mask_use_original_target": False,
             }
         )
@@ -1213,7 +1213,7 @@ print("ok")
         self.assertEqual(req.bioemu_base_seed, 7)
         self.assertEqual(req.bioemu_steering_config_text, "guiding_potential:\n  type: harmonic")
         self.assertEqual(req.af2_max_candidates_per_tier, 5)
-        self.assertEqual(req.bioemu_env, {"BIOEMU_COLABFOLD_DIR": "/runpod-volume/bioemu/colabfold"})
+        self.assertEqual(req.bioemu_env, {"XLA_PYTHON_CLIENT_PREALLOCATE": "false"})
         self.assertFalse(req.ligand_mask_use_original_target)
 
     def test_pipeline_request_defaults_original_ligand_mask_on(self) -> None:

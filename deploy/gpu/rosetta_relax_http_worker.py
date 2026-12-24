@@ -8,18 +8,19 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import os
 from pathlib import Path
-import shlex
 import subprocess
 import tempfile
 import traceback
 from typing import Any
 
 try:
+    from http_worker_inputs import file_stem, tool_args
     from http_worker_jobs import JobManager, job_id_from_query, job_id_from_request
 except ModuleNotFoundError:
     import sys
 
     sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from http_worker_inputs import file_stem, tool_args
     from http_worker_jobs import JobManager, job_id_from_query, job_id_from_request
 
 
@@ -133,9 +134,9 @@ def _run_relax(payload: dict[str, Any], *, job_id: str = "manual") -> dict[str, 
     pdb_content = str(payload.get("pdb_content") or payload.get("input_pdb_content") or "")
     if not pdb_content.strip():
         raise ValueError("'pdb_content' is required")
-    target_id = str(payload.get("target_id") or "input").strip() or "input"
+    target_id = file_stem(payload.get("target_id"), default="input")
     nstruct = int(payload.get("nstruct") or 1)
-    extra_flags = str(payload.get("extra_flags") or "").strip()
+    extra_flags = tool_args(payload.get("extra_flags"), field="extra_flags")
     timeout_s = int(payload.get("timeout_s") or os.getenv("ROSETTA_TIMEOUT_S", "3600"))
 
     with tempfile.TemporaryDirectory(prefix="rosetta-relax-") as tmp:
@@ -160,8 +161,7 @@ def _run_relax(payload: dict[str, Any], *, job_id: str = "manual") -> dict[str, 
             "-out:path:all",
             str(output_dir),
         ]
-        if extra_flags:
-            args.extend(shlex.split(extra_flags))
+        args.extend(extra_flags)
         proc = JOBS.run_command(job_id, args, cwd=root, timeout_s=timeout_s)
         if proc.returncode != 0:
             raise RuntimeError(f"Rosetta relax failed exit={proc.returncode}\nstdout:\n{proc.stdout}\nstderr:\n{proc.stderr}")

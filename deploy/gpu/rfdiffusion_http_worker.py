@@ -17,11 +17,13 @@ import traceback
 from typing import Any
 
 try:
+    from http_worker_inputs import allowed_env, override_args
     from http_worker_jobs import JobManager, job_id_from_query, job_id_from_request
 except ModuleNotFoundError:
     import sys
 
     sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from http_worker_inputs import allowed_env, override_args
     from http_worker_jobs import JobManager, job_id_from_query, job_id_from_request
 
 
@@ -83,6 +85,8 @@ _FOUNDRY_ONLY_SPEC_KEYS = {
     "is_non_loopy",
 }
 _TIMESTEP_ARG = "inference_sampler.num_timesteps"
+#: Overrides the worker sets itself.
+_RESERVED_OVERRIDES = frozenset({"ckpt_path", "hydra", "inputs", "out_dir"})
 
 
 def _json_response(handler: BaseHTTPRequestHandler, status: int, payload: dict[str, Any]) -> None:
@@ -290,7 +294,10 @@ def _payload_requires_foundry(payload: dict[str, Any]) -> bool:
 
 
 def _foundry_cli_args(payload: dict[str, Any], *, num_designs: int) -> list[str]:
-    args = _with_timestep_policy(shlex.split(str(payload.get("cli_args") or "")), payload)
+    args = _with_timestep_policy(
+        override_args(payload.get("cli_args"), field="cli_args", reserved=_RESERVED_OVERRIDES),
+        payload,
+    )
     if not _has_arg(args, "diffusion_batch_size"):
         args.append(f"diffusion_batch_size={int(num_designs)}")
     if not _has_arg(args, "n_batches"):
@@ -300,7 +307,7 @@ def _foundry_cli_args(payload: dict[str, Any], *, num_designs: int) -> list[str]
     ckpt_path = str(os.getenv("RFD3_CKPT_PATH") or "").strip()
     if not ckpt_path and _DEFAULT_RFD3_CKPT.exists():
         ckpt_path = str(_DEFAULT_RFD3_CKPT)
-    if ckpt_path and not _has_arg(args, "ckpt_path"):
+    if ckpt_path:
         args.append(f"ckpt_path={ckpt_path}")
     return args
 
@@ -340,10 +347,8 @@ def _build_foundry_docker_command(
         "-v",
         f"{work}:/work",
     ]
-    env = payload.get("env")
-    if isinstance(env, dict):
-        for key, value in env.items():
-            command.extend(["-e", f"{key}={value}"])
+    for key, value in allowed_env(payload.get("env")).items():
+        command.extend(["-e", f"{key}={value}"])
     command.extend(
         [
             image,
@@ -619,8 +624,7 @@ def _run_foundry_design(payload: dict[str, Any], *, job_id: str, timeout_s: int,
                 num_designs=num_designs,
             )
         env = dict(os.environ)
-        if isinstance(payload.get("env"), dict):
-            env.update({str(k): str(v) for k, v in payload["env"].items()})
+        env.update(allowed_env(payload.get("env")))
         proc = JOBS.run_command(job_id, command, timeout_s=timeout_s, env=env)
         if foundry_image:
             subprocess.run(

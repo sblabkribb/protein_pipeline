@@ -42,6 +42,7 @@ from .cath_ops import read_managed_job_log
 from .cath_ops import stop_managed_job
 from .cath_ops import delete_managed_job
 from .cath_ops import summarize_all_subsets
+from .net_guard import require_bioemu_config_text
 from .net_guard import require_safe_cli_args
 from .net_guard import require_safe_config_path
 from .net_guard import require_safe_env
@@ -7924,8 +7925,9 @@ def pipeline_request_from_args(
         if str(args.get("bioemu_base_seed") or "").strip()
         else None
     )
-    bioemu_steering_config_text = (
-        _as_text(args.get("bioemu_steering_config_text")).strip() or None
+    bioemu_steering_config_text = require_bioemu_config_text(
+        _as_text(args.get("bioemu_steering_config_text")).strip() or None,
+        field="bioemu_steering_config_text",
     )
     bioemu_max_return_structures = _as_int(args.get("bioemu_max_return_structures"), 10)
     bioemu_target_rmsd_cutoff_raw = args.get("bioemu_target_rmsd_cutoff")

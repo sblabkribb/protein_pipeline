@@ -41,9 +41,11 @@ import traceback
 from typing import Any
 
 try:
+    from http_worker_inputs import file_stem, without_file_paths
     from http_worker_jobs import JobManager, job_id_from_query, job_id_from_request
 except ModuleNotFoundError:  # pragma: no cover - depends on deployment layout
     sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from http_worker_inputs import file_stem, without_file_paths
     from http_worker_jobs import JobManager, job_id_from_query, job_id_from_request
 
 
@@ -109,6 +111,7 @@ def _build_af3_input(payload: dict[str, Any]) -> dict[str, Any]:
     if isinstance(payload.get("af3_json"), dict):
         # Full control for callers that need ligands, bonds, modifications,
         # etc. - passed straight through to AF3.
+        without_file_paths(payload["af3_json"], field="af3_json")
         return payload["af3_json"]
 
     raw_sequences = payload.get("sequences")
@@ -164,7 +167,7 @@ def _run_af3(payload: dict[str, Any], *, job_id: str) -> dict[str, Any]:
     timeout_s = int(payload.get("timeout_s") or os.getenv("AF3_TIMEOUT_S", "21600"))
 
     WORK_ROOT.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory(prefix=f"af3-{job_id}-", dir=str(WORK_ROOT)) as tmp_raw:
+    with tempfile.TemporaryDirectory(prefix=f"af3-{file_stem(job_id, default='job')}-", dir=str(WORK_ROOT)) as tmp_raw:
         tmp = Path(tmp_raw)
         input_dir = tmp / "input"
         output_dir = tmp / "output"

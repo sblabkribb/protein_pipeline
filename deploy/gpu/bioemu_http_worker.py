@@ -13,11 +13,13 @@ import traceback
 from typing import Any
 
 try:
+    from http_worker_inputs import allowed_env, bioemu_config_text
     from http_worker_jobs import JobManager, job_id_from_query, job_id_from_request
 except ModuleNotFoundError:
     import sys
 
     sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from http_worker_inputs import allowed_env, bioemu_config_text
     from http_worker_jobs import JobManager, job_id_from_query, job_id_from_request
 
 
@@ -250,14 +252,20 @@ def _run_sample(payload: dict[str, Any], *, job_id: str = "manual") -> dict[str,
     env = os.environ.copy()
     env.setdefault("HF_HOME", str(cache / "huggingface"))
     env.setdefault("COLABFOLD_DIR", str(cache / "colabfold"))
-    if isinstance(payload.get("env"), dict):
-        env.update({str(k): str(v) for k, v in payload["env"].items()})
+    env.update(allowed_env(payload.get("env")))
+    for key in ("steering_config_path", "denoiser_config_path"):
+        if payload.get(key):
+            raise ValueError(f"{key} is not accepted; send the config as text")
+    steering_config_text = bioemu_config_text(
+        payload.get("steering_config_text"), field="steering_config_text"
+    )
+    denoiser_config_text = bioemu_config_text(
+        payload.get("denoiser_config_text"), field="denoiser_config_text"
+    )
 
     with tempfile.TemporaryDirectory(prefix="bioemu-") as tmp_raw:
         tmp = Path(tmp_raw)
         output_dir = tmp / "out"
-        steering_config_text = payload.get("steering_config_text")
-        denoiser_config_text = payload.get("denoiser_config_text")
         steering_config = None
         denoiser_config = _write_config_text(tmp, denoiser_config_text, "denoiser.yaml")
         if (
@@ -267,10 +275,6 @@ def _run_sample(payload: dict[str, Any], *, job_id: str = "manual") -> dict[str,
             denoiser_config = _write_config_text(tmp, steering_config_text, "denoiser.yaml")
         else:
             steering_config = _write_config_text(tmp, steering_config_text, "steering.yaml")
-        if payload.get("steering_config_path"):
-            steering_config = Path(str(payload.get("steering_config_path"))).expanduser()
-        if payload.get("denoiser_config_path"):
-            denoiser_config = Path(str(payload.get("denoiser_config_path"))).expanduser()
         cmd = [_python(), "-m", "bioemu.sample", sequence, str(num_samples), str(output_dir)]
         if batch_size_100 is not None:
             cmd.extend(["--batch_size_100", str(int(batch_size_100))])
