@@ -1,0 +1,63 @@
+{
+  "source": "bioemu",
+  "method": "target_ca_rmsd_dssp_non_loop",
+  "applied": true,
+  "mask_applied": true,
+  "mask_mode": "dssp_non_loop_reference",
+  "mask_residue_count": 74,
+  "cutoff": 2.0,
+  "design_chains": [
+    "A"
+  ],
+  "input_count": 18,
+  "accepted_count": 10,
+  "rejected_count": 8,
+  "accepted_ids": [
+    "bioemu_000",
+    "bioemu_001",
+    "bioemu_002",
+    "bioemu_005",
+    "bioemu_007",
+    "bioemu_002_retry_1_3",
+    "bioemu_003_retry_1_4",
+    "bioemu_000_retry_2_1",
+    "bioemu_001_retry_2_2",
+    "bioemu_002_retry_2_3"
+  ],
+  "rejected_ids": [
+    "bioemu_003",
+    "bioemu_004",
+    "bioemu_006",
+    "bioemu_008",
+    "bioemu_009",
+    "bioemu_000_retry_1_1",
+    "bioemu_001_retry_1_2",
+    "bioemu_004_retry_1_5"
+  ],
+  "missing_rmsd_ids": [],
+  "rmsd_by_id": {
+    "bioemu_000": 1.979950652251976,
+    "bioemu_001": 1.5829632073174464,
+    "bioemu_002": 1.282093837259819,
+    "bioemu_003": 2.1731694465287212,
+    "bioemu_004": 2.1486364213046696,
+    "bioemu_005": 1.6516567241155282,
+    "bioemu_006": 2.059099986834072,
+    "bioemu_007": 1.803301500784865,
+    "bioemu_008": 2.0079235564396023,
+    "bioemu_009": 2.3666964891580164,
+    "bioemu_000_retry_1_1": 2.357365449435848,
+    "bioemu_001_retry_1_2": 2.0767948394262445,
+    "bioemu_002_retry_1_3": 1.5804406196615883,
+    "bioemu_003_retry_1_4": 1.5109078039592276,
+    "bioemu_004_retry_1_5": 2.065173729631316,
+    "bioemu_000_retry_2_1": 1.9695099697365366,
+    "bioemu_001_retry_2_2": 1.009464757669898,
+    "bioemu_002_retry_2_3": 1.9447252989222683
+  },
+  "chain_remap_by_id": {},
+  "reference_renumbered_ids": [],
+  "max_return_structures": 10,
+  "returned_count": 10,
+  "truncated_to_max_return": false
+}

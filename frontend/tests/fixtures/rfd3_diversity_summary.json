@@ -1,0 +1,9 @@
+{
+  "source": "rfd3",
+  "method": "exact_ca_coordinates",
+  "input_count": 11,
+  "unique_count": 11,
+  "duplicate_count": 0,
+  "duplicate_groups": [],
+  "dropped_ids": []
+}

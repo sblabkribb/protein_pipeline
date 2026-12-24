@@ -1,4 +1,29 @@
 import {
+  aminoAcidClass,
+  analyzeEnsemble,
+  bioemuGateSummary,
+  bioemuMetrics,
+  designMetrics,
+  designSummary,
+  DESIGN_RANDOM_NLL,
+  foldingMetrics,
+  foldingRows,
+  foldingScoreSummary,
+  histogramBins,
+  memberDeviation,
+  mutationMatrix,
+  parseCaResidueNumbers,
+  parseCaTrace,
+  parseDesignFasta,
+  placerMetrics,
+  placerSummary,
+  soluprotMetrics,
+  soluprotSummary,
+  VERDICT_FAIR,
+  VERDICT_GOOD,
+  VERDICT_POOR,
+} from "./lib/model-cards.js";
+import {
   artifactMetaFromPath,
   artifactMetaFromPathForManifest,
   artifactDownloadFilename,
@@ -675,6 +700,19 @@ const state = {
   artifactRefreshAtByRunId: {},
   artifactRefreshStatusKeyByRunId: {},
   artifactMetaByPath: {},
+  // Per-model result cards: what was read for which run, and what the reader
+  // has picked on screen. Polling re-renders the cards, so the picks live here
+  // rather than in the DOM.
+  modelCardRunId: "",
+  modelCardDataByRunId: {},
+  modelCardEnsembleByRunId: {},
+  modelCardBackboneMember: { rfd3: null, bioemu: null },
+  modelCardBackboneColor: { rfd3: "cluster", bioemu: "cluster" },
+  modelCardBackboneView: { rfd3: "rmsf", bioemu: "rmsf" },
+  modelCardDesignView: { proteinmpnn: "alignment", ligandmpnn: "alignment" },
+  modelCardSoluView: "chart",
+  modelCardFoldingView: "chart",
+  modelCardPlacerView: "chart",
   artifactFiltersByView: {
     monitor: createArtifactFilterState(),
     analyze: createArtifactFilterState(),
@@ -1097,8 +1135,7 @@ const el = {
   clearMonitorMessagesMonitor: document.getElementById("clearMonitorMessagesMonitor"),
   bioemuRetryCard: document.getElementById("bioemuRetryCard"),
   bioemuRetryBody: document.getElementById("bioemuRetryBody"),
-  placerResultCard: document.getElementById("placerResultCard"),
-  placerResultBody: document.getElementById("placerResultBody"),
+  modelResultCards: document.getElementById("modelResultCards"),
   artifactList: document.getElementById("artifactList"),
   artifactFilter: document.getElementById("artifactFilter"),
   artifactStageFilter: document.getElementById("artifactStageFilter"),
@@ -2841,17 +2878,135 @@ const I18N = {
     "bioemuRetry.done": "Retrying has finished.",
     "bioemuRetry.sent": "Sent.",
     "bioemuRetry.failed": "That did not go through: {error}",
-    "placerResult.title": "Binding site score (PLACER)",
-    "placerResult.note": "PLACER's own confidence in where the ligand sits. It is recorded for reference and does not change which designs the run selected.",
-    "placerResult.summary": "scored {scored}, trustworthy {trustworthy} (cutoff {cutoff} \u00c5)",
-    "placerResult.design": "Design",
-    "placerResult.prmsd": "prmsd (\u00c5)",
-    "placerResult.models": "Models under the cutoff",
-    "placerResult.passOf": "{pass} of {total}",
-    "placerResult.verdict": "Verdict",
-    "placerResult.pass": "trustworthy",
-    "placerResult.fail": "above the cutoff",
-    "placerResult.none": "No design was scored.",
+    "modelCards.download.fasta": "FASTA",
+    "rfd3Card.title": "RFD3 backbones",
+    "rfd3Card.sub": "{accepted} of {input} generated backbones stayed within the target RMSD gate ({cutoff} \u00c5).",
+    "rfd3Card.metric.unique": "Distinct backbones",
+    "rfd3Card.spreadNote": "The kept backbones sit {spread} \u00c5 apart on average and fall into {clusters} groups at the gate's own cutoff. A generator asked to diversify is meant to spread out, so this is reported rather than judged.",
+    "rfd3Card.tab.rmsf": "Residue spread",
+    "rfd3Card.rmsf.title": "Spread per residue",
+    "rfd3Card.rmsf.x": "Residue",
+    "rfd3Card.rmsf.y": "Spread (\u00c5)",
+    "rfd3Card.rmsf.caption": "Dashed: how far the backbones differ at each residue. Solid: how far #{member} sits from their mean, over {residues} residues.",
+    "rfd3Card.noStructures": "The kept backbones could not be read, so only the gate numbers are shown.",
+    "designCard.title": "{designer} sequences",
+    "designCard.sub": "{count} sequences designed at conservation level {tier}, from backbones: {sources}.",
+    "designCard.metric.score": "Score (NLL)",
+    "designCard.metric.globalScore": "Global score (NLL)",
+    "designCard.metric.confidence": "Overall confidence",
+    "designCard.metric.ligandConfidence": "Ligand confidence",
+    "designCard.metric.recovery": "Sequence recovery",
+    "designCard.tab.alignment": "Alignment",
+    "designCard.alignment.title": "{designer} sequence alignment",
+    "designCard.alignment.reference": "target",
+    "designCard.alignment.x": "Residue",
+    "designCard.alignment.caption": "One row per design; only the residues it changed are coloured. On average {changed} of {length} residues were rewritten, and {untouched} positions were left alone by every design. The strip above counts how often each position changed.",
+    "designCard.chart.title": "{designer} score distribution",
+    "designCard.chart.y": "Designs",
+    "designCard.chart.goodMark": "good",
+    "designCard.chart.randomMark": "random",
+    "designCard.chart.caption": "The score is a negative log likelihood per residue; a sequence drawn at random would score {random}.",
+    "designCard.chart.ligandCaption": "The confidence is the mean per-residue probability the designer gave its own sequence.",
+    "designCard.table.id": "Design",
+    "designCard.table.changed": "Residues changed",
+    "designCard.class.hydrophobic": "hydrophobic",
+    "designCard.class.polar": "polar",
+    "designCard.class.positive": "positive",
+    "designCard.class.negative": "negative",
+    "designCard.class.special": "G/P",
+    "soluCard.title": "SoluProt solubility",
+    "soluCard.sub": "{count} designs scored at conservation level {tier}. Gate: {cutoff}.",
+    "soluCard.metric.best": "Best score",
+    "soluCard.metric.median": "Median score",
+    "soluCard.metric.passRate": "Above the gate",
+    "soluCard.chart.title": "Solubility score distribution",
+    "soluCard.chart.x": "SoluProt score",
+    "soluCard.chart.y": "Designs",
+    "soluCard.chart.gate": "gate {cutoff}",
+    "soluCard.chart.wt": "WT {score}",
+    "soluCard.chart.caption": "{pass} of {total} designs are at or above the gate ({cutoff}). The score is the predicted probability that the sequence is soluble.",
+    "soluCard.table.id": "Design",
+    "soluCard.table.score": "SoluProt score",
+    "soluCard.table.verdict": "Verdict",
+    "soluCard.table.pass": "above the gate",
+    "soluCard.table.fail": "below the gate",
+    "placerCard.title": "PLACER binding site",
+    "placerCard.sub": "{scored} of {candidates} designs scored, {samples} models sampled each.",
+    "placerCard.note": "PLACER scores a predicted structure, not a measured one. In this pipeline even the wild type sits above the {cutoff} \u00c5 mark, so these numbers are a reference for comparing designs with one another, never a pass or a fail on their own. The run's selection does not depend on them.",
+    "placerCard.reference": "reference",
+    "placerCard.band": "No verdict is given. {cutoff} \u00c5 is PLACER's own mark, drawn for comparison only.",
+    "placerCard.metric.best": "prmsd (closest design)",
+    "placerCard.metric.medianBest": "prmsd (median of best)",
+    "placerCard.metric.medianAll": "prmsd (median of all models)",
+    "placerCard.chart.title": "prmsd distribution",
+    "placerCard.chart.x": "prmsd (\u00c5)",
+    "placerCard.chart.y": "Models",
+    "placerCard.chart.cutoff": "{cutoff} \u00c5 mark",
+    "placerCard.chart.caption": "{models} sampled models across {designs} designs.",
+    "placerCard.table.id": "Design",
+    "placerCard.table.best": "prmsd best (\u00c5)",
+    "placerCard.table.mean": "prmsd mean (\u00c5)",
+    "placerCard.table.models": "Models",
+    "placerCard.table.lddt": "lDDT",
+    "modelCards.title": "Model Results",
+    "modelCards.desc": "What each model produced in this run, and how to read it.",
+    "modelCards.empty": "No model has written scored results for this run yet.",
+    "modelCards.verdict.good": "good",
+    "modelCards.verdict.fair": "fair",
+    "modelCards.verdict.poor": "weak",
+    "modelCards.band.lower": "good \u2264 {good} \u00b7 fair \u2264 {fair} \u00b7 weak > {fair}",
+    "modelCards.band.higher": "good \u2265 {good} \u00b7 fair \u2265 {fair} \u00b7 weak < {fair}",
+    "modelCards.band.range": "good {low}\u2013{high} \u00b7 fair < {low} \u00b7 weak > {high}",
+    "modelCards.view.chart": "Chart",
+    "modelCards.view.table": "Table",
+    "modelCards.download.png": "PNG",
+    "modelCards.download.pdb": "PDB",
+    "modelCards.download.csv": "CSV",
+    "modelCards.download.failed": "That download did not go through: {error}",
+    "bioemuCard.title": "BioEmu2 ensemble",
+    "bioemuCard.sub": "{accepted} of {input} sampled structures stayed within the target RMSD gate ({cutoff} \u00c5).",
+    "bioemuCard.metric.bestRmsd": "Target RMSD (closest)",
+    "bioemuCard.metric.meanRmsd": "Target RMSD (kept mean)",
+    "bioemuCard.metric.spread": "Ensemble spread",
+    "bioemuCard.metric.yield": "Structures kept",
+    "bioemuCard.color.cluster": "Cluster colour",
+    "bioemuCard.color.rmsf": "Flexibility (RMSF)",
+    "bioemuCard.cluster": "C{index} ({count} \u00b7 {share}%)",
+    "bioemuCard.representative": "representative",
+    "bioemuCard.caption": "C{cluster} \u00b7 #{member}{rep} \u00b7 target RMSD {rmsd} \u00c5 \u00b7 Rg {rg} \u00c5",
+    "bioemuCard.tab.rmsf": "Flexibility",
+    "bioemuCard.tab.pca": "Cluster map",
+    "bioemuCard.rmsf.title": "Flexibility per residue (RMSF)",
+    "bioemuCard.rmsf.x": "Residue",
+    "bioemuCard.rmsf.y": "RMSF (\u00c5)",
+    "bioemuCard.rmsf.caption": "Dashed: the whole ensemble. Solid: how far #{member} sits from the ensemble mean, over {residues} residues.",
+    "bioemuCard.pca.title": "Cluster map",
+    "bioemuCard.pca.axis": "PC{n} ({pct}%)",
+    "bioemuCard.pca.method": "Average linkage on C\u03b1 RMSD, cut at {cutoff} \u00c5. A star marks each cluster's representative.",
+    "bioemuCard.table.id": "Structure",
+    "bioemuCard.table.rmsd": "Target RMSD (\u00c5)",
+    "bioemuCard.table.cluster": "Cluster",
+    "bioemuCard.table.rg": "Rg (\u00c5)",
+    "bioemuCard.noStructures": "The kept structures could not be read, so only the gate numbers are shown.",
+    "foldCard.title": "{provider} confidence",
+    "foldCard.sub": "{count} designs predicted at conservation level {tier}; the run selected {selected}. Gate: pLDDT {cutoff}.",
+    "foldCard.metric.best": "Best pLDDT",
+    "foldCard.metric.median": "Median pLDDT",
+    "foldCard.metric.passRate": "Above the gate",
+    "foldCard.chart.title": "pLDDT distribution",
+    "foldCard.chart.x": "pLDDT",
+    "foldCard.chart.y": "Designs",
+    "foldCard.chart.cutoff": "gate {cutoff}",
+    "foldCard.chart.caption": "{pass} of {total} designs are at or above the gate ({cutoff}).",
+    "foldCard.chart.rmsdCaption": "{pass} of {total} are within {cutoff} \u00c5 of their backbone.",
+    "foldCard.wt": "WT baseline pLDDT {plddt}",
+    "foldCard.table.id": "Design",
+    "foldCard.table.plddt": "pLDDT",
+    "foldCard.table.rmsd": "Backbone RMSD (\u00c5)",
+    "foldCard.table.targetRmsd": "Target RMSD (\u00c5)",
+    "foldCard.table.selected": "Selected",
+    "foldCard.selected.yes": "selected",
+    "foldCard.selected.no": "-",
     "placerResult.error.noModel": "No AF2 model for this design.",
     "placerResult.error.unreadable": "The AF2 model could not be read.",
     "placerResult.error.noGraft": "The target's ligand could not be placed on this model.",
@@ -4637,17 +4792,135 @@ const I18N = {
     "bioemuRetry.done": "재시도가 끝났습니다.",
     "bioemuRetry.sent": "전달했습니다.",
     "bioemuRetry.failed": "전달하지 못했습니다: {error}",
-    "placerResult.title": "결합 부위 점수 (PLACER)",
-    "placerResult.note": "PLACER가 리간드 위치를 얼마나 확신하는지 나타냅니다. 참고용으로만 기록되며, 이 실행이 고른 설계를 바꾸지 않습니다.",
-    "placerResult.summary": "점수 낸 설계 {scored}개 중 {trustworthy}개가 기준을 통과했습니다 (기준값 {cutoff} \u00c5)",
-    "placerResult.design": "설계",
-    "placerResult.prmsd": "prmsd (\u00c5)",
-    "placerResult.models": "기준값 아래 모델",
-    "placerResult.passOf": "{total}개 중 {pass}개",
-    "placerResult.verdict": "판정",
-    "placerResult.pass": "믿을 만함",
-    "placerResult.fail": "기준값 초과",
-    "placerResult.none": "점수를 낸 설계가 없습니다.",
+    "modelCards.download.fasta": "FASTA",
+    "rfd3Card.title": "RFD3 백본",
+    "rfd3Card.sub": "만든 백본 {input}개 가운데 {accepted}개가 표적 RMSD 게이트({cutoff} \u00c5) 안에 들었습니다.",
+    "rfd3Card.metric.unique": "서로 다른 백본",
+    "rfd3Card.spreadNote": "채택한 백본은 평균 {spread} \u00c5씩 떨어져 있고, 게이트와 같은 기준으로 묶으면 {clusters}개 무리가 됩니다. 다양하게 만들라고 지시한 생성기는 흩어지는 것이 정상이므로, 이 값은 판정하지 않고 그대로 적어 둡니다.",
+    "rfd3Card.tab.rmsf": "잔기별 차이",
+    "rfd3Card.rmsf.title": "잔기별 차이",
+    "rfd3Card.rmsf.x": "잔기 번호",
+    "rfd3Card.rmsf.y": "차이 (\u00c5)",
+    "rfd3Card.rmsf.caption": "점선은 백본들이 잔기마다 얼마나 다른지를, 실선은 #{member} 백본이 그 평균에서 얼마나 벗어나 있는지를 잔기 {residues}개에 걸쳐 나타냅니다.",
+    "rfd3Card.noStructures": "채택된 백본 파일을 읽지 못해 게이트 수치만 보여 줍니다.",
+    "designCard.title": "{designer} 서열",
+    "designCard.sub": "보존도 {tier} 단계에서 서열 {count}개를 설계했습니다. 백본 출처는 {sources}입니다.",
+    "designCard.metric.score": "Score (NLL)",
+    "designCard.metric.globalScore": "Global score (NLL)",
+    "designCard.metric.confidence": "전체 신뢰도",
+    "designCard.metric.ligandConfidence": "리간드 신뢰도",
+    "designCard.metric.recovery": "서열 재현율",
+    "designCard.tab.alignment": "서열 정렬",
+    "designCard.alignment.title": "{designer} 서열 정렬",
+    "designCard.alignment.reference": "표적",
+    "designCard.alignment.x": "잔기 번호",
+    "designCard.alignment.caption": "한 줄이 설계 하나이고, 바꾼 잔기에만 색을 칠했습니다. 잔기 {length}개 가운데 평균 {changed}개를 바꾸었고, {untouched}개 자리는 어느 설계도 건드리지 않았습니다. 위쪽 띠는 자리마다 얼마나 자주 바뀌었는지를 나타냅니다.",
+    "designCard.chart.title": "{designer} 점수 분포",
+    "designCard.chart.y": "설계 수",
+    "designCard.chart.goodMark": "양호",
+    "designCard.chart.randomMark": "무작위",
+    "designCard.chart.caption": "점수는 잔기 하나당 음의 로그 가능도입니다. 서열을 무작위로 고르면 {random}이 나옵니다.",
+    "designCard.chart.ligandCaption": "신뢰도는 설계기가 자기 서열에 매긴 잔기당 평균 확률입니다.",
+    "designCard.table.id": "설계",
+    "designCard.table.changed": "바꾼 잔기 수",
+    "designCard.class.hydrophobic": "소수성",
+    "designCard.class.polar": "극성",
+    "designCard.class.positive": "양전하",
+    "designCard.class.negative": "음전하",
+    "designCard.class.special": "G/P",
+    "soluCard.title": "SoluProt 가용성",
+    "soluCard.sub": "보존도 {tier} 단계에서 설계 {count}개를 채점했습니다. 게이트는 {cutoff}입니다.",
+    "soluCard.metric.best": "최고 점수",
+    "soluCard.metric.median": "중앙값 점수",
+    "soluCard.metric.passRate": "게이트 통과율",
+    "soluCard.chart.title": "가용성 점수 분포",
+    "soluCard.chart.x": "SoluProt 점수",
+    "soluCard.chart.y": "설계 수",
+    "soluCard.chart.gate": "게이트 {cutoff}",
+    "soluCard.chart.wt": "야생형 {score}",
+    "soluCard.chart.caption": "설계 {total}개 가운데 {pass}개가 게이트({cutoff}) 이상입니다. 점수는 그 서열이 가용성일 확률을 예측한 값입니다.",
+    "soluCard.table.id": "설계",
+    "soluCard.table.score": "SoluProt 점수",
+    "soluCard.table.verdict": "판정",
+    "soluCard.table.pass": "게이트 통과",
+    "soluCard.table.fail": "게이트 미달",
+    "placerCard.title": "PLACER 결합 부위",
+    "placerCard.sub": "후보 {candidates}개 가운데 {scored}개를 채점했고, 하나당 모델 {samples}개를 뽑았습니다.",
+    "placerCard.note": "PLACER는 측정 구조가 아니라 예측 구조를 채점합니다. 이 파이프라인에서는 야생형을 넣어도 {cutoff} \u00c5 기준을 넘기지 못하므로, 이 수치는 설계끼리 견주어 보는 참고값일 뿐 그 자체로 합격이나 불합격이 아닙니다. 이 실행이 고른 설계도 이 값에 좌우되지 않습니다.",
+    "placerCard.reference": "참고",
+    "placerCard.band": "판정하지 않습니다. {cutoff} \u00c5는 PLACER가 쓰는 기준선이며 비교용으로만 그렸습니다.",
+    "placerCard.metric.best": "prmsd (가장 가까운 설계)",
+    "placerCard.metric.medianBest": "prmsd (설계별 최저의 중앙값)",
+    "placerCard.metric.medianAll": "prmsd (전체 모델의 중앙값)",
+    "placerCard.chart.title": "prmsd 분포",
+    "placerCard.chart.x": "prmsd (\u00c5)",
+    "placerCard.chart.y": "모델 수",
+    "placerCard.chart.cutoff": "{cutoff} \u00c5 기준선",
+    "placerCard.chart.caption": "설계 {designs}개에서 뽑은 모델 {models}개입니다.",
+    "placerCard.table.id": "설계",
+    "placerCard.table.best": "prmsd 최저 (\u00c5)",
+    "placerCard.table.mean": "prmsd 평균 (\u00c5)",
+    "placerCard.table.models": "모델 수",
+    "placerCard.table.lddt": "lDDT",
+    "modelCards.title": "모델별 결과",
+    "modelCards.desc": "이번 실행에서 모델마다 무엇을 만들었고, 그 값을 어떻게 읽어야 하는지 보여 줍니다.",
+    "modelCards.empty": "아직 점수를 남긴 모델이 없습니다.",
+    "modelCards.verdict.good": "양호",
+    "modelCards.verdict.fair": "보통",
+    "modelCards.verdict.poor": "미흡",
+    "modelCards.band.lower": "양호 \u2264 {good} \u00b7 보통 \u2264 {fair} \u00b7 미흡 > {fair}",
+    "modelCards.band.higher": "양호 \u2265 {good} \u00b7 보통 \u2265 {fair} \u00b7 미흡 < {fair}",
+    "modelCards.band.range": "양호 {low}\u2013{high} \u00b7 보통 < {low} \u00b7 미흡 > {high}",
+    "modelCards.view.chart": "그래프",
+    "modelCards.view.table": "표",
+    "modelCards.download.png": "PNG",
+    "modelCards.download.pdb": "PDB",
+    "modelCards.download.csv": "CSV",
+    "modelCards.download.failed": "내려받지 못했습니다: {error}",
+    "bioemuCard.title": "BioEmu2 앙상블",
+    "bioemuCard.sub": "샘플링한 구조 {input}개 가운데 {accepted}개가 표적 RMSD 게이트({cutoff} \u00c5) 안에 들었습니다.",
+    "bioemuCard.metric.bestRmsd": "표적 RMSD (최저)",
+    "bioemuCard.metric.meanRmsd": "표적 RMSD (채택 평균)",
+    "bioemuCard.metric.spread": "앙상블 다양성",
+    "bioemuCard.metric.yield": "확보한 구조",
+    "bioemuCard.color.cluster": "클러스터 색",
+    "bioemuCard.color.rmsf": "유연성 (RMSF)",
+    "bioemuCard.cluster": "C{index} ({count}개 \u00b7 {share}%)",
+    "bioemuCard.representative": "대표",
+    "bioemuCard.caption": "C{cluster} \u00b7 #{member}{rep} \u00b7 표적 RMSD {rmsd} \u00c5 \u00b7 Rg {rg} \u00c5",
+    "bioemuCard.tab.rmsf": "유연성",
+    "bioemuCard.tab.pca": "클러스터 맵",
+    "bioemuCard.rmsf.title": "잔기별 유연성 (RMSF)",
+    "bioemuCard.rmsf.x": "잔기 번호",
+    "bioemuCard.rmsf.y": "RMSF (\u00c5)",
+    "bioemuCard.rmsf.caption": "점선은 앙상블 전체이고, 실선은 #{member} 구조가 앙상블 평균에서 얼마나 벗어나 있는지를 잔기 {residues}개에 걸쳐 나타냅니다.",
+    "bioemuCard.pca.title": "클러스터 맵",
+    "bioemuCard.pca.axis": "PC{n} ({pct}%)",
+    "bioemuCard.pca.method": "C\u03b1 RMSD를 {cutoff} \u00c5에서 끊은 평균 연결법입니다. 별표는 각 클러스터의 대표 구조입니다.",
+    "bioemuCard.table.id": "구조",
+    "bioemuCard.table.rmsd": "표적 RMSD (\u00c5)",
+    "bioemuCard.table.cluster": "클러스터",
+    "bioemuCard.table.rg": "Rg (\u00c5)",
+    "bioemuCard.noStructures": "채택된 구조 파일을 읽지 못해 게이트 수치만 보여 줍니다.",
+    "foldCard.title": "{provider} 신뢰도",
+    "foldCard.sub": "보존도 {tier} 단계에서 설계 {count}개를 예측했고, 그중 {selected}개를 선정했습니다. 게이트는 pLDDT {cutoff}입니다.",
+    "foldCard.metric.best": "최고 pLDDT",
+    "foldCard.metric.median": "중앙값 pLDDT",
+    "foldCard.metric.passRate": "게이트 통과율",
+    "foldCard.chart.title": "pLDDT 분포",
+    "foldCard.chart.x": "pLDDT",
+    "foldCard.chart.y": "설계 수",
+    "foldCard.chart.cutoff": "게이트 {cutoff}",
+    "foldCard.chart.caption": "설계 {total}개 가운데 {pass}개가 게이트({cutoff}) 이상입니다.",
+    "foldCard.chart.rmsdCaption": "{total}개 가운데 {pass}개가 제 백본에서 {cutoff} \u00c5 이내입니다.",
+    "foldCard.wt": "야생형 기준선 pLDDT {plddt}",
+    "foldCard.table.id": "설계",
+    "foldCard.table.plddt": "pLDDT",
+    "foldCard.table.rmsd": "백본 RMSD (\u00c5)",
+    "foldCard.table.targetRmsd": "표적 RMSD (\u00c5)",
+    "foldCard.table.selected": "선정",
+    "foldCard.selected.yes": "선정됨",
+    "foldCard.selected.no": "-",
     "placerResult.error.noModel": "이 설계에는 AF2 모델이 없습니다.",
     "placerResult.error.unreadable": "AF2 모델을 읽지 못했습니다.",
     "placerResult.error.noGraft": "표적의 리간드를 이 모델에 앉히지 못했습니다.",
@@ -27023,7 +27296,7 @@ async function refreshArtifacts(options = {}) {
     markArtifactsRefreshed(runId);
     renderCopilotContext();
     void renderBioemuRetry(runId);
-    void renderPlacerResults(runId);
+    void renderModelResultCards(runId);
   } catch (err) {
     setMessage(t("artifact.error", { error: err.message }), "ai");
   }
@@ -27046,102 +27319,6 @@ function placerErrorText(reason) {
   if (reason.startsWith("could not read the AF2 model")) return t("placerResult.error.unreadable");
   if (reason.startsWith("could not place the target's ligand")) return t("placerResult.error.noGraft");
   return reason;
-}
-
-function placerCandidateRow(entry, cutoff) {
-  const row = document.createElement("tr");
-  const id = document.createElement("td");
-  id.textContent = String(entry?.id || "-");
-  row.appendChild(id);
-
-  const prmsd = document.createElement("td");
-  // The worker reports the best and the mean of the models it sampled, not a
-  // single number, so the table shows the best one it found.
-  const summary = entry && typeof entry.summary === "object" ? entry.summary : null;
-  const value = summary && Number.isFinite(Number(summary.prmsd_best))
-    ? Number(summary.prmsd_best)
-    : null;
-  prmsd.textContent = value === null ? "-" : value.toFixed(2);
-  prmsd.className = "placer-number";
-  row.appendChild(prmsd);
-
-  const models = document.createElement("td");
-  const passCount = Number(summary?.pass_count);
-  const modelCount = Number(summary?.model_count);
-  models.textContent =
-    Number.isFinite(passCount) && Number.isFinite(modelCount)
-      ? t("placerResult.passOf", { pass: String(passCount), total: String(modelCount) })
-      : "-";
-  models.className = "placer-number";
-  row.appendChild(models);
-
-  const verdict = document.createElement("td");
-  if (entry && entry.error) {
-    verdict.textContent = placerErrorText(String(entry.error));
-    verdict.className = "placer-verdict placer-verdict-error";
-  } else if (value === null) {
-    verdict.textContent = "-";
-  } else {
-    const trustworthy =
-      typeof summary?.trustworthy === "boolean" ? summary.trustworthy : value < cutoff;
-    verdict.textContent = t(trustworthy ? "placerResult.pass" : "placerResult.fail");
-    verdict.className = `placer-verdict ${trustworthy ? "placer-verdict-pass" : "placer-verdict-fail"}`;
-  }
-  row.appendChild(verdict);
-  return row;
-}
-
-function placerTierSection(tierPayload, path) {
-  const section = document.createElement("div");
-  section.className = "placer-tier";
-
-  const cutoff = Number.isFinite(Number(tierPayload?.prmsd_cutoff))
-    ? Number(tierPayload.prmsd_cutoff)
-    : 2;
-  const scored = Number(tierPayload?.scored_count || 0);
-  const trustworthy = Number(tierPayload?.trustworthy_count || 0);
-
-  const head = document.createElement("div");
-  head.className = "placer-tier-head";
-  const name = document.createElement("strong");
-  name.textContent = String(path).replace(/^placer\//, "").replace(/\.json$/, "");
-  head.appendChild(name);
-  const summary = document.createElement("span");
-  summary.className = "placer-tier-summary";
-  summary.textContent = t("placerResult.summary", {
-    scored: String(scored),
-    trustworthy: String(trustworthy),
-    cutoff: cutoff.toFixed(1),
-  });
-  head.appendChild(summary);
-  section.appendChild(head);
-
-  const candidates = Array.isArray(tierPayload?.candidates) ? tierPayload.candidates : [];
-  if (!candidates.length) {
-    const empty = document.createElement("div");
-    empty.className = "placer-empty";
-    empty.textContent = t("placerResult.none");
-    section.appendChild(empty);
-    return section;
-  }
-
-  const table = document.createElement("table");
-  table.className = "placer-table";
-  const header = document.createElement("tr");
-  for (const key of [
-    "placerResult.design",
-    "placerResult.prmsd",
-    "placerResult.models",
-    "placerResult.verdict",
-  ]) {
-    const cell = document.createElement("th");
-    cell.textContent = t(key);
-    header.appendChild(cell);
-  }
-  table.appendChild(header);
-  for (const entry of candidates) table.appendChild(placerCandidateRow(entry, cutoff));
-  section.appendChild(table);
-  return section;
 }
 
 async function sendBioemuRetryDecision(runId, action, cutoff) {
@@ -27302,42 +27479,1652 @@ async function renderBioemuRetry(runId) {
   card.hidden = false;
 }
 
-async function renderPlacerResults(runId) {
-  const card = el.placerResultCard;
-  const body = el.placerResultBody;
-  if (!card || !body) return;
-  const paths = placerResultPaths(state.artifacts);
-  if (!paths.length) {
-    card.hidden = true;
-    body.replaceChildren();
+
+// ---------------------------------------------------------------------------
+// Per-model result cards
+//
+// The artifact list tells a reader which files a run wrote, not whether the
+// numbers inside them are any good. These cards read the files one stage at a
+// time and put the two or three numbers that matter on screen, each next to the
+// band it is judged against, with the picture that suits the model: an ensemble
+// gets its structures, its flexibility and its cluster map; a structure
+// predictor gets its confidence spread.
+// ---------------------------------------------------------------------------
+
+const MODEL_CARD_CLUSTER_COLORS = [
+  "#2f6f9f",
+  "#d98236",
+  "#7a5ea8",
+  "#d4a017",
+  "#2f8f6f",
+  "#b0515f",
+];
+
+const MODEL_CARD_RMSF_RAMP = ["#2f6f9f", "#58a7b8", "#d4c04a", "#d98236", "#b0515f"];
+
+function modelCardClusterColor(index) {
+  return MODEL_CARD_CLUSTER_COLORS[index % MODEL_CARD_CLUSTER_COLORS.length];
+}
+
+function modelCardVerdictLabel(verdict) {
+  if (verdict === VERDICT_GOOD) return t("modelCards.verdict.good");
+  if (verdict === VERDICT_FAIR) return t("modelCards.verdict.fair");
+  if (verdict === VERDICT_POOR) return t("modelCards.verdict.poor");
+  return "";
+}
+
+function modelCardNumber(value, digits = 2) {
+  const n = Number(value);
+  if (!Number.isFinite(n)) return "-";
+  return n.toFixed(Math.max(0, Number(digits) || 0));
+}
+
+// The band line under each number, spelled out so nobody has to guess which way
+// is better.
+function modelCardBandText(metric) {
+  const band = metric?.band;
+  if (!band) return "";
+  const unit = metric.unit || "";
+  const fmt = (value) => `${modelCardNumber(value, metric.digits)}${unit}`;
+  if (band.better === "lower") {
+    return t("modelCards.band.lower", { good: fmt(band.good), fair: fmt(band.fair) });
+  }
+  if (band.better === "higher") {
+    return t("modelCards.band.higher", { good: fmt(band.good), fair: fmt(band.fair) });
+  }
+  if (band.better === "range") {
+    return t("modelCards.band.range", { low: fmt(band.good[0]), high: fmt(band.good[1]) });
+  }
+  return "";
+}
+
+function modelCardMetricTile(metric, labelText) {
+  const tile = document.createElement("div");
+  tile.className = "model-metric";
+
+  const label = document.createElement("div");
+  label.className = "model-metric-label";
+  label.textContent = labelText;
+  tile.appendChild(label);
+
+  const valueRow = document.createElement("div");
+  valueRow.className = "model-metric-value";
+  const number = document.createElement("span");
+  number.className = "model-metric-number";
+  number.textContent = `${modelCardNumber(metric.value, metric.digits)}${metric.unit || ""}`;
+  valueRow.appendChild(number);
+  const verdictText = modelCardVerdictLabel(metric.verdict);
+  if (verdictText) {
+    const badge = document.createElement("span");
+    badge.className = `model-metric-badge model-metric-${metric.verdict}`;
+    badge.textContent = verdictText;
+    valueRow.appendChild(badge);
+  }
+  tile.appendChild(valueRow);
+
+  const band = document.createElement("div");
+  band.className = "model-metric-band";
+  band.textContent = modelCardBandText(metric);
+  tile.appendChild(band);
+  return tile;
+}
+
+function modelCardSection(titleText, subText) {
+  const section = document.createElement("section");
+  section.className = "model-card";
+
+  const head = document.createElement("div");
+  head.className = "model-card-head";
+  const titles = document.createElement("div");
+  const title = document.createElement("h4");
+  title.className = "model-card-title";
+  title.textContent = titleText;
+  titles.appendChild(title);
+  if (subText) {
+    const sub = document.createElement("p");
+    sub.className = "model-card-sub";
+    sub.textContent = subText;
+    titles.appendChild(sub);
+  }
+  head.appendChild(titles);
+  const actions = document.createElement("div");
+  actions.className = "model-card-actions";
+  head.appendChild(actions);
+  section.appendChild(head);
+
+  const metrics = document.createElement("div");
+  metrics.className = "model-metric-row";
+  section.appendChild(metrics);
+
+  const body = document.createElement("div");
+  body.className = "model-card-body";
+  section.appendChild(body);
+
+  return { section, actions, metrics, body };
+}
+
+function modelCardButton(labelText, onClick, { subtle = false } = {}) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = subtle ? "ghost model-card-chip" : "ghost";
+  button.textContent = labelText;
+  button.addEventListener("click", onClick);
+  return button;
+}
+
+// A row of buttons where exactly one is on: the chart/table switch, the cluster
+// picker and the colour picker all use it.
+function modelCardToggleRow(options, activeValue, onPick) {
+  const row = document.createElement("div");
+  row.className = "model-card-toggle";
+  options.forEach((option) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = `model-card-chip${option.value === activeValue ? " is-active" : ""}`;
+    button.textContent = option.label;
+    if (option.color) {
+      const dot = document.createElement("span");
+      dot.className = "model-card-dot";
+      dot.style.background = option.color;
+      button.prepend(dot);
+    }
+    button.addEventListener("click", () => onPick(option.value));
+    row.appendChild(button);
+  });
+  return row;
+}
+
+function modelCardTable(headers, rows) {
+  const wrap = document.createElement("div");
+  wrap.className = "model-card-table-wrap";
+  const table = document.createElement("table");
+  table.className = "model-card-table";
+  const thead = document.createElement("thead");
+  const headRow = document.createElement("tr");
+  headers.forEach((text) => {
+    const th = document.createElement("th");
+    th.textContent = text;
+    headRow.appendChild(th);
+  });
+  thead.appendChild(headRow);
+  table.appendChild(thead);
+  const tbody = document.createElement("tbody");
+  rows.forEach((cells) => {
+    const tr = document.createElement("tr");
+    cells.forEach((cell) => {
+      const td = document.createElement("td");
+      if (cell && typeof cell === "object" && "text" in cell) {
+        td.textContent = cell.text;
+        if (cell.className) td.className = cell.className;
+      } else {
+        td.textContent = String(cell ?? "-");
+      }
+      tr.appendChild(td);
+    });
+    tbody.appendChild(tr);
+  });
+  table.appendChild(tbody);
+  wrap.appendChild(table);
+  return wrap;
+}
+
+function modelCardChartHolder(svgMarkup, captionText = "") {
+  const holder = document.createElement("div");
+  holder.className = "model-card-chart";
+  holder.innerHTML = svgMarkup;
+  if (captionText) {
+    const caption = document.createElement("div");
+    caption.className = "model-card-caption";
+    caption.textContent = captionText;
+    holder.appendChild(caption);
+  }
+  return holder;
+}
+
+// The chart on screen is an <svg>; a reader who wants it in a slide wants a
+// picture, so draw it onto a canvas at twice the size and hand that over.
+async function downloadModelCardPng(holder, filename) {
+  const svg = holder ? holder.querySelector("svg") : null;
+  if (!svg) return;
+  const serialized = normalizeSvgAttachmentText(new XMLSerializer().serializeToString(svg));
+  if (!serialized) return;
+  const url = URL.createObjectURL(new Blob([serialized], { type: "image/svg+xml;charset=utf-8" }));
+  try {
+    const image = new Image();
+    await new Promise((resolve, reject) => {
+      image.onload = resolve;
+      image.onerror = () => reject(new Error("svg render failed"));
+      image.src = url;
+    });
+    const box = svg.viewBox && svg.viewBox.baseVal ? svg.viewBox.baseVal : null;
+    const width = Math.max(1, Math.round(box && box.width ? box.width : image.width || 960));
+    const height = Math.max(1, Math.round(box && box.height ? box.height : image.height || 480));
+    const canvas = document.createElement("canvas");
+    canvas.width = width * 2;
+    canvas.height = height * 2;
+    const ctx = canvas.getContext("2d");
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+    await new Promise((resolve) => {
+      canvas.toBlob((blob) => {
+        if (blob) triggerBlobDownload(blob, filename);
+        resolve();
+      }, "image/png");
+    });
+  } catch (err) {
+    setMessage(t("modelCards.download.failed", { error: String(err?.message || err) }), "ai");
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
+function modelCardCsv(headers, rows) {
+  const escape = (value) => {
+    const text = String(value ?? "");
+    return /[",\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+  };
+  return `${[headers, ...rows].map((row) => row.map(escape).join(",")).join("\n")}\n`;
+}
+
+// ---------------------------------------------------------------------------
+// Structure predictor card (ColabFold / AlphaFold2 / ESMFold2 / Boltz-2)
+// ---------------------------------------------------------------------------
+
+function foldingHistogramSvg(summary) {
+  const width = 760;
+  const height = 300;
+  const left = 56;
+  const right = 20;
+  const top = 24;
+  const bottom = 46;
+  const plotW = width - left - right;
+  const plotH = height - top - bottom;
+  const values = summary.ids.map((id) => Number(summary.scoreById[id])).filter((v) => Number.isFinite(v));
+  const bins = histogramBins(values, 14);
+  if (!bins.length) return "";
+  const lo = bins[0].from;
+  const hi = bins[bins.length - 1].to;
+  const span = hi - lo || 1;
+  const peak = Math.max(...bins.map((bin) => bin.count)) || 1;
+  const x = (value) => left + ((value - lo) / span) * plotW;
+  const y = (count) => top + plotH - (count / peak) * plotH;
+
+  const bars = bins
+    .map((bin) => {
+      const bx = x(bin.from);
+      const bw = Math.max(1, x(bin.to) - x(bin.from) - 2);
+      const by = y(bin.count);
+      const passing = summary.cutoff === null || bin.from >= summary.cutoff;
+      const fill = passing ? "#2f6f9f" : "#b0515f";
+      return `<rect x="${bx.toFixed(2)}" y="${by.toFixed(2)}" width="${bw.toFixed(2)}" height="${(
+        top + plotH - by
+      ).toFixed(2)}" fill="${fill}" opacity="0.85" />`;
+    })
+    .join("");
+
+  const yTicks = [0, Math.round(peak / 2), peak]
+    .filter((value, index, arr) => arr.indexOf(value) === index)
+    .map((count) => {
+      const ty = y(count);
+      return `<line x1="${left}" y1="${ty.toFixed(2)}" x2="${(left + plotW).toFixed(
+        2
+      )}" y2="${ty.toFixed(2)}" stroke="rgba(16,42,45,0.12)" /><text x="${(left - 8).toFixed(
+        2
+      )}" y="${(ty + 4).toFixed(2)}" text-anchor="end" fill="#213c3f" font-size="11">${count}</text>`;
+    })
+    .join("");
+
+  const xTicks = [lo, lo + span / 2, hi]
+    .map((value) => {
+      const tx = x(value);
+      return `<text x="${tx.toFixed(2)}" y="${(top + plotH + 18).toFixed(
+        2
+      )}" text-anchor="middle" fill="#213c3f" font-size="11">${value.toFixed(1)}</text>`;
+    })
+    .join("");
+
+  let cutoffMark = "";
+  if (summary.cutoff !== null && summary.cutoff >= lo && summary.cutoff <= hi) {
+    const cx = x(summary.cutoff);
+    cutoffMark = `<line x1="${cx.toFixed(2)}" y1="${top}" x2="${cx.toFixed(2)}" y2="${(
+      top + plotH
+    ).toFixed(2)}" stroke="#b0515f" stroke-width="1.5" stroke-dasharray="5 4" /><text x="${(
+      cx + 6
+    ).toFixed(2)}" y="${(top + 14).toFixed(2)}" fill="#b0515f" font-size="11">${svgSafe(
+      t("foldCard.chart.cutoff", { cutoff: modelCardNumber(summary.cutoff, 1) })
+    )}</text>`;
+  }
+
+  return `<svg class="chart-svg" viewBox="0 0 ${width} ${height}" role="img" aria-label="${svgSafe(
+    t("foldCard.chart.title")
+  )}">
+    <rect x="0" y="0" width="${width}" height="${height}" fill="rgba(255,255,255,0.98)" />
+    ${yTicks}
+    ${bars}
+    ${cutoffMark}
+    <rect x="${left}" y="${top}" width="${plotW}" height="${plotH}" fill="none" stroke="rgba(16,42,45,0.2)" />
+    ${xTicks}
+    <text x="${(left + plotW / 2).toFixed(2)}" y="${(height - 8).toFixed(
+      2
+    )}" text-anchor="middle" fill="#213c3f" font-size="12">${svgSafe(t("foldCard.chart.x"))}</text>
+    <text x="14" y="${(top + plotH / 2).toFixed(2)}" text-anchor="middle" fill="#213c3f" font-size="12" transform="rotate(-90 14 ${(
+      top +
+      plotH / 2
+    ).toFixed(2)})">${svgSafe(t("foldCard.chart.y"))}</text>
+  </svg>`;
+}
+
+function buildFoldingCard(summary, { tier, wtPlddt }) {
+  const providerName = af2ProviderName(parseAf2Provider(summary.provider) || activeAf2Provider());
+  const { section, actions, metrics, body } = modelCardSection(
+    t("foldCard.title", { provider: providerName }),
+    t("foldCard.sub", {
+      count: String(summary.count),
+      selected: String(summary.selectedIds.length),
+      cutoff: modelCardNumber(summary.cutoff, 1),
+      tier: String(tier),
+    })
+  );
+
+  const labels = {
+    best: t("foldCard.metric.best"),
+    median: t("foldCard.metric.median"),
+    passRate: t("foldCard.metric.passRate"),
+  };
+  foldingMetrics(summary).forEach((metric) => {
+    metrics.appendChild(modelCardMetricTile(metric, labels[metric.key] || metric.key));
+  });
+
+  const rows = foldingRows(summary);
+  const view = state.modelCardFoldingView === "table" ? "table" : "chart";
+  const content = document.createElement("div");
+  content.className = "model-card-content";
+
+  const toggle = modelCardToggleRow(
+    [
+      { value: "chart", label: t("modelCards.view.chart") },
+      { value: "table", label: t("modelCards.view.table") },
+    ],
+    view,
+    (value) => {
+      state.modelCardFoldingView = value;
+      renderModelResultCards(state.currentRunId, { reuseCache: true });
+    }
+  );
+  body.appendChild(toggle);
+
+  let chartHolder = null;
+  if (view === "chart") {
+    const captionBits = [
+      t("foldCard.chart.caption", {
+        pass: String(summary.passCount ?? 0),
+        total: String(summary.count),
+        cutoff: modelCardNumber(summary.cutoff, 1),
+      }),
+    ];
+    if (Number.isFinite(wtPlddt)) {
+      captionBits.push(t("foldCard.wt", { plddt: modelCardNumber(wtPlddt, 2) }));
+    }
+    if (summary.rmsdCutoff !== null && summary.rmsdCount) {
+      captionBits.push(
+        t("foldCard.chart.rmsdCaption", {
+          pass: String(summary.rmsdPassCount ?? 0),
+          total: String(summary.rmsdCount),
+          cutoff: modelCardNumber(summary.rmsdCutoff, 1),
+        })
+      );
+    }
+    chartHolder = modelCardChartHolder(foldingHistogramSvg(summary), captionBits.join(" \u00b7 "));
+    content.appendChild(chartHolder);
+  } else {
+    const headers = [
+      t("foldCard.table.id"),
+      t("foldCard.table.plddt"),
+      t("foldCard.table.rmsd"),
+      t("foldCard.table.targetRmsd"),
+      t("foldCard.table.selected"),
+    ];
+    content.appendChild(
+      modelCardTable(
+        headers,
+        rows.map((row) => [
+          row.id,
+          { text: modelCardNumber(row.plddt, 2), className: "model-card-number" },
+          { text: modelCardNumber(row.rmsd, 2), className: "model-card-number" },
+          { text: modelCardNumber(row.targetRmsd, 2), className: "model-card-number" },
+          {
+            text: row.selected ? t("foldCard.selected.yes") : t("foldCard.selected.no"),
+            className: row.selected ? "model-card-yes" : "model-card-no",
+          },
+        ])
+      )
+    );
+  }
+  body.appendChild(content);
+
+  if (chartHolder) {
+    actions.appendChild(
+      modelCardButton(t("modelCards.download.png"), () => {
+        void downloadModelCardPng(chartHolder, buildExportFilename(`${providerName}_plddt`, "png"));
+      })
+    );
+  }
+  actions.appendChild(
+    modelCardButton(t("modelCards.download.csv"), () => {
+      const csv = modelCardCsv(
+        ["id", "plddt", "backbone_rmsd", "target_rmsd", "selected"],
+        rows.map((row) => [
+          row.id,
+          modelCardNumber(row.plddt, 4),
+          modelCardNumber(row.rmsd, 4),
+          modelCardNumber(row.targetRmsd, 4),
+          row.selected ? "yes" : "no",
+        ])
+      );
+      downloadTextFile(buildExportFilename(`${providerName}_scores`, "csv"), csv);
+    })
+  );
+
+  return section;
+}
+
+// ---------------------------------------------------------------------------
+// BioEmu2 ensemble card
+// ---------------------------------------------------------------------------
+
+function bioemuRmsfSvg(ensemble, memberIndex, stage = "bioemu") {
+  const say = (suffix) => t(stage === "rfd3" ? `rfd3Card.${suffix}` : `bioemuCard.${suffix}`);
+  const width = 760;
+  const height = 300;
+  const left = 56;
+  const right = 20;
+  const top = 24;
+  const bottom = 46;
+  const plotW = width - left - right;
+  const plotH = height - top - bottom;
+  const rmsf = ensemble.rmsf;
+  if (!rmsf.length) return "";
+  const deviation = memberDeviation(ensemble.fitted, memberIndex);
+  const peak = Math.max(Math.max(...rmsf), deviation.length ? Math.max(...deviation) : 0, 1);
+  const x = (index) => left + (rmsf.length > 1 ? (index / (rmsf.length - 1)) * plotW : plotW / 2);
+  const y = (value) => top + plotH - (value / peak) * plotH;
+  const pathFor = (series) =>
+    series.map((value, index) => `${index ? "L" : "M"}${x(index).toFixed(2)} ${y(value).toFixed(2)}`).join(" ");
+
+  const gridValues = [0, peak / 2, peak];
+  const grid = gridValues
+    .map((value) => {
+      const gy = y(value);
+      return `<line x1="${left}" y1="${gy.toFixed(2)}" x2="${(left + plotW).toFixed(
+        2
+      )}" y2="${gy.toFixed(2)}" stroke="rgba(16,42,45,0.12)" /><text x="${(left - 8).toFixed(
+        2
+      )}" y="${(gy + 4).toFixed(2)}" text-anchor="end" fill="#213c3f" font-size="11">${value.toFixed(
+        1
+      )}</text>`;
+    })
+    .join("");
+
+  const ticks = [0, Math.floor(rmsf.length / 2), rmsf.length - 1]
+    .map(
+      (index) =>
+        `<text x="${x(index).toFixed(2)}" y="${(top + plotH + 18).toFixed(
+          2
+        )}" text-anchor="middle" fill="#213c3f" font-size="11">${index + 1}</text>`
+    )
+    .join("");
+
+  const memberColor = modelCardClusterColor(ensemble.clusterOfMember[memberIndex] || 0);
+  const memberPath = deviation.length
+    ? `<path d="${pathFor(deviation)}" fill="none" stroke="${memberColor}" stroke-width="1.8" />`
+    : "";
+
+  return `<svg class="chart-svg" viewBox="0 0 ${width} ${height}" role="img" aria-label="${svgSafe(
+    say("rmsf.title")
+  )}">
+    <rect x="0" y="0" width="${width}" height="${height}" fill="rgba(255,255,255,0.98)" />
+    ${grid}
+    <path d="${pathFor(rmsf)}" fill="none" stroke="#6b7f82" stroke-width="1.4" stroke-dasharray="5 4" />
+    ${memberPath}
+    <rect x="${left}" y="${top}" width="${plotW}" height="${plotH}" fill="none" stroke="rgba(16,42,45,0.2)" />
+    ${ticks}
+    <text x="${(left + plotW / 2).toFixed(2)}" y="${(height - 8).toFixed(
+      2
+    )}" text-anchor="middle" fill="#213c3f" font-size="12">${svgSafe(say("rmsf.x"))}</text>
+    <text x="14" y="${(top + plotH / 2).toFixed(2)}" text-anchor="middle" fill="#213c3f" font-size="12" transform="rotate(-90 14 ${(
+      top +
+      plotH / 2
+    ).toFixed(2)})">${svgSafe(say("rmsf.y"))}</text>
+  </svg>`;
+}
+
+function bioemuPcaSvg(ensemble, memberIndex) {
+  const width = 760;
+  const height = 320;
+  const left = 56;
+  const right = 20;
+  const top = 24;
+  const bottom = 46;
+  const plotW = width - left - right;
+  const plotH = height - top - bottom;
+  const points = ensemble.points;
+  if (!points.length) return "";
+  const xs = points.map((p) => p[0]);
+  const ys = points.map((p) => p[1]);
+  const pad = 0.15;
+  const spanX = Math.max(...xs) - Math.min(...xs) || 1;
+  const spanY = Math.max(...ys) - Math.min(...ys) || 1;
+  const minX = Math.min(...xs) - spanX * pad;
+  const maxX = Math.max(...xs) + spanX * pad;
+  const minY = Math.min(...ys) - spanY * pad;
+  const maxY = Math.max(...ys) + spanY * pad;
+  const px = (v) => left + ((v - minX) / (maxX - minX)) * plotW;
+  const py = (v) => top + plotH - ((v - minY) / (maxY - minY)) * plotH;
+
+  const axes = `<line x1="${left}" y1="${py(0).toFixed(2)}" x2="${(left + plotW).toFixed(
+    2
+  )}" y2="${py(0).toFixed(2)}" stroke="rgba(16,42,45,0.18)" stroke-dasharray="4 4" /><line x1="${px(
+    0
+  ).toFixed(2)}" y1="${top}" x2="${px(0).toFixed(2)}" y2="${(top + plotH).toFixed(
+    2
+  )}" stroke="rgba(16,42,45,0.18)" stroke-dasharray="4 4" />`;
+
+  const marks = points
+    .map((point, index) => {
+      const cluster = ensemble.clusterOfMember[index] || 0;
+      const color = modelCardClusterColor(cluster);
+      const isRep = ensemble.clusters.some((entry) => entry.representative === index);
+      const isActive = index === memberIndex;
+      const radius = isActive ? 9 : isRep ? 7 : 5;
+      const ring = isActive
+        ? `<circle cx="${px(point[0]).toFixed(2)}" cy="${py(point[1]).toFixed(
+            2
+          )}" r="${radius + 4}" fill="none" stroke="${color}" stroke-width="1.6" />`
+        : "";
+      const label = `<text x="${(px(point[0]) + radius + 5).toFixed(2)}" y="${(
+        py(point[1]) + 4
+      ).toFixed(2)}" fill="#213c3f" font-size="10">${svgSafe(
+        `#${index + 1}${isRep ? "\u2605" : ""}`
+      )}</text>`;
+      return `${ring}<circle cx="${px(point[0]).toFixed(2)}" cy="${py(point[1]).toFixed(
+        2
+      )}" r="${radius}" fill="${color}" opacity="0.85" stroke="rgba(16,42,45,0.35)" stroke-width="0.7" />${label}`;
+    })
+    .join("");
+
+  const legend = ensemble.clusters
+    .map((entry, index) => {
+      const cx = left + 10 + index * 110;
+      return `<circle cx="${cx}" cy="14" r="4" fill="${modelCardClusterColor(
+        entry.index
+      )}" /><text x="${cx + 9}" y="18" fill="#213c3f" font-size="11">${svgSafe(
+        t("bioemuCard.cluster", {
+          index: String(entry.index + 1),
+          count: String(entry.members.length),
+          share: modelCardNumber(entry.share, 0),
+        })
+      )}</text>`;
+    })
+    .join("");
+
+  return `<svg class="chart-svg" viewBox="0 0 ${width} ${height}" role="img" aria-label="${svgSafe(
+    t("bioemuCard.pca.title")
+  )}">
+    <rect x="0" y="0" width="${width}" height="${height}" fill="rgba(255,255,255,0.98)" />
+    ${axes}
+    ${marks}
+    <rect x="${left}" y="${top}" width="${plotW}" height="${plotH}" fill="none" stroke="rgba(16,42,45,0.2)" />
+    ${legend}
+    <text x="${(left + plotW / 2).toFixed(2)}" y="${(height - 8).toFixed(
+      2
+    )}" text-anchor="middle" fill="#213c3f" font-size="12">${svgSafe(
+      t("bioemuCard.pca.axis", { n: "1", pct: modelCardNumber(ensemble.explained[0], 1) })
+    )}</text>
+    <text x="14" y="${(top + plotH / 2).toFixed(2)}" text-anchor="middle" fill="#213c3f" font-size="12" transform="rotate(-90 14 ${(
+      top +
+      plotH / 2
+    ).toFixed(2)})">${svgSafe(
+      t("bioemuCard.pca.axis", { n: "2", pct: modelCardNumber(ensemble.explained[1], 1) })
+    )}</text>
+  </svg>`;
+}
+
+function bioemuRmsfColorFor(value, peak) {
+  const ratio = peak > 0 ? Math.min(1, Math.max(0, value / peak)) : 0;
+  const index = Math.min(
+    MODEL_CARD_RMSF_RAMP.length - 1,
+    Math.floor(ratio * MODEL_CARD_RMSF_RAMP.length)
+  );
+  return MODEL_CARD_RMSF_RAMP[index];
+}
+
+function renderBioemuStructure(container, entry, ensemble, memberIndex, stage = "bioemu") {
+  if (!container) return;
+  container.replaceChildren();
+  if (!window.$3Dmol) {
+    const note = document.createElement("div");
+    note.className = "placeholder";
+    note.textContent = t("artifact.preview.unavailable");
+    container.appendChild(note);
     return;
   }
-  const sections = [];
-  for (const path of paths) {
+  try {
+    const viewer = window.$3Dmol.createViewer(container, { backgroundColor: "white" });
+    viewer.addModel(entry.pdb, "pdb");
+    if (state.modelCardBackboneColor[stage] === "rmsf" && ensemble.rmsf.length) {
+      const peak = Math.max(...ensemble.rmsf) || 1;
+      // The trace and the residue numbers were read in the same order, so the
+      // flexibility of residue i belongs to the residue numbered resi[i].
+      const byResi = new Map();
+      entry.resi.forEach((resi, index) => {
+        if (index < ensemble.rmsf.length) byResi.set(resi, ensemble.rmsf[index]);
+      });
+      viewer.setStyle(
+        {},
+        {
+          cartoon: {
+            colorfunc: (atom) =>
+              bioemuRmsfColorFor(byResi.get(Number(atom.resi)) ?? 0, peak),
+          },
+        }
+      );
+    } else {
+      viewer.setStyle(
+        {},
+        { cartoon: { color: modelCardClusterColor(ensemble.clusterOfMember[memberIndex] || 0) } }
+      );
+    }
+    viewer.zoomTo();
+    viewer.render();
+  } catch (err) {
+    const note = document.createElement("div");
+    note.className = "placeholder";
+    note.textContent = t("artifact.preview.failed", { error: String(err?.message || err) });
+    container.appendChild(note);
+  }
+}
+
+// Both backbone stages write the same gate file and the same folder of
+// structures, so one card serves them; only the words and the third headline
+// number differ, because a generator asked to diversify is judged on whether
+// its designs are distinct, and a conformational ensemble on whether it stayed
+// on the target.
+function buildBackboneCard(stage, summary, ensemble, entries, extra = {}) {
+  const say = (suffix, params) =>
+    t(stage === "rfd3" ? `rfd3Card.${suffix}` : `bioemuCard.${suffix}`, params);
+  const { section, actions, metrics, body } = modelCardSection(
+    say("title"),
+    say("sub", {
+      accepted: String(summary.acceptedCount),
+      input: String(summary.inputCount),
+      cutoff: modelCardNumber(summary.cutoff, 2),
+    })
+  );
+
+  const labels = {
+    bestRmsd: t("bioemuCard.metric.bestRmsd"),
+    meanRmsd: t("bioemuCard.metric.meanRmsd"),
+    spread: t("bioemuCard.metric.spread"),
+    yield: t("bioemuCard.metric.yield"),
+    unique: t("rfd3Card.metric.unique"),
+  };
+  bioemuMetrics(summary, ensemble, { stage, diversity: extra.diversity }).forEach((metric) => {
+    metrics.appendChild(modelCardMetricTile(metric, labels[metric.key] || metric.key));
+  });
+
+  if (!ensemble) {
+    const note = document.createElement("div");
+    note.className = "placeholder";
+    note.textContent = say("noStructures");
+    body.appendChild(note);
+    return section;
+  }
+
+  // Nothing picked yet means the biggest cluster's representative, not member
+  // zero: Number(null) is 0, so the check has to look for null itself.
+  const picked = state.modelCardBackboneMember[stage];
+  let memberIndex = picked === null || picked === undefined ? -1 : Number(picked);
+  if (!Number.isInteger(memberIndex) || memberIndex < 0 || memberIndex >= ensemble.ids.length) {
+    memberIndex = ensemble.clusters.length ? ensemble.clusters[0].representative : 0;
+  }
+  const activeCluster = ensemble.clusterOfMember[memberIndex] || 0;
+
+  // Colour mode, then the clusters, then the members of the chosen cluster.
+  body.appendChild(
+    modelCardToggleRow(
+      [
+        { value: "cluster", label: t("bioemuCard.color.cluster") },
+        { value: "rmsf", label: t("bioemuCard.color.rmsf") },
+      ],
+      state.modelCardBackboneColor[stage] === "rmsf" ? "rmsf" : "cluster",
+      (value) => {
+        state.modelCardBackboneColor = { ...state.modelCardBackboneColor, [stage]: value };
+        renderModelResultCards(state.currentRunId, { reuseCache: true });
+      }
+    )
+  );
+
+  const viewer = document.createElement("div");
+  viewer.className = "model-card-viewer";
+  body.appendChild(viewer);
+
+  const caption = document.createElement("div");
+  caption.className = "model-card-caption";
+  const activeId = ensemble.ids[memberIndex];
+  const isRep = ensemble.clusters.some((entry) => entry.representative === memberIndex);
+  caption.textContent = t("bioemuCard.caption", {
+    cluster: String(activeCluster + 1),
+    member: String(memberIndex + 1),
+    rep: isRep ? ` \u00b7 ${t("bioemuCard.representative")}` : "",
+    rmsd: modelCardNumber(summary.rmsdById[activeId], 2),
+    rg: modelCardNumber(ensemble.radii[memberIndex], 1),
+  });
+  body.appendChild(caption);
+
+  const grouped = ensemble.clusters.length <= Math.max(1, Math.floor(ensemble.ids.length / 2));
+  if (grouped) body.appendChild(
+    modelCardToggleRow(
+      ensemble.clusters.map((entry) => ({
+        value: String(entry.index),
+        color: modelCardClusterColor(entry.index),
+        label: t("bioemuCard.cluster", {
+          index: String(entry.index + 1),
+          count: String(entry.members.length),
+          share: modelCardNumber(entry.share, 0),
+        }),
+      })),
+      String(activeCluster),
+      (value) => {
+        const cluster = ensemble.clusters.find((entry) => String(entry.index) === value);
+        state.modelCardBackboneMember = {
+          ...state.modelCardBackboneMember,
+          [stage]: cluster ? cluster.representative : 0,
+        };
+        renderModelResultCards(state.currentRunId, { reuseCache: true });
+      }
+    )
+  );
+
+  if (stage === "rfd3" && Number.isFinite(ensemble.meanPairwiseRmsd)) {
+    const spread = document.createElement("div");
+    spread.className = "model-card-note";
+    spread.textContent = t("rfd3Card.spreadNote", {
+      spread: modelCardNumber(ensemble.meanPairwiseRmsd, 2),
+      clusters: String(ensemble.clusters.length),
+    });
+    body.appendChild(spread);
+  }
+
+  const clusterEntry = ensemble.clusters.find((entry) => entry.index === activeCluster);
+  const pickable = grouped ? clusterEntry?.members : ensemble.ids.map((_id, index) => index);
+  if (pickable?.length) {
+    body.appendChild(
+      modelCardToggleRow(
+        pickable.map((index) => ({
+          value: String(index),
+          color: grouped ? undefined : modelCardClusterColor(ensemble.clusterOfMember[index] || 0),
+          label: `#${index + 1}${
+            index === clusterEntry?.representative ? ` ${t("bioemuCard.representative")}` : ""
+          }`,
+        })),
+        String(memberIndex),
+        (value) => {
+          state.modelCardBackboneMember = { ...state.modelCardBackboneMember, [stage]: Number(value) };
+          renderModelResultCards(state.currentRunId, { reuseCache: true });
+        }
+      )
+    );
+  }
+
+  const picked_view = state.modelCardBackboneView[stage];
+  const view = picked_view === "pca" || picked_view === "table" ? picked_view : "rmsf";
+  body.appendChild(
+    modelCardToggleRow(
+      [
+        { value: "rmsf", label: say("tab.rmsf") },
+        { value: "pca", label: t("bioemuCard.tab.pca") },
+        { value: "table", label: t("modelCards.view.table") },
+      ],
+      view,
+      (value) => {
+        state.modelCardBackboneView = { ...state.modelCardBackboneView, [stage]: value };
+        renderModelResultCards(state.currentRunId, { reuseCache: true });
+      }
+    )
+  );
+
+  let chartHolder = null;
+  if (view === "rmsf") {
+    chartHolder = modelCardChartHolder(
+      bioemuRmsfSvg(ensemble, memberIndex, stage),
+      say("rmsf.caption", {
+        member: String(memberIndex + 1),
+        residues: String(ensemble.residueCount),
+      })
+    );
+    body.appendChild(chartHolder);
+  } else if (view === "pca") {
+    chartHolder = modelCardChartHolder(
+      bioemuPcaSvg(ensemble, memberIndex),
+      t("bioemuCard.pca.method", { cutoff: modelCardNumber(summary.cutoff, 2) })
+    );
+    body.appendChild(chartHolder);
+  } else {
+    body.appendChild(
+      modelCardTable(
+        [
+          t("bioemuCard.table.id"),
+          t("bioemuCard.table.rmsd"),
+          t("bioemuCard.table.cluster"),
+          t("bioemuCard.table.rg"),
+        ],
+        ensemble.ids.map((id, index) => [
+          `#${index + 1} ${id}`,
+          { text: modelCardNumber(summary.rmsdById[id], 2), className: "model-card-number" },
+          `C${(ensemble.clusterOfMember[index] || 0) + 1}`,
+          { text: modelCardNumber(ensemble.radii[index], 1), className: "model-card-number" },
+        ])
+      )
+    );
+  }
+
+  if (chartHolder) {
+    actions.appendChild(
+      modelCardButton(t("modelCards.download.png"), () => {
+        void downloadModelCardPng(chartHolder, buildExportFilename(`${stage}_${view}`, "png"));
+      })
+    );
+  }
+  const activeEntry = entries.find((entry) => entry.id === activeId);
+  if (activeEntry) {
+    actions.appendChild(
+      modelCardButton(t("modelCards.download.pdb"), () => {
+        downloadTextFile(`${sanitizeName(activeId) || "structure"}.pdb`, activeEntry.pdb);
+      })
+    );
+    renderBioemuStructure(viewer, activeEntry, ensemble, memberIndex, stage);
+  }
+
+  return section;
+}
+
+// ---------------------------------------------------------------------------
+// Sequence design cards (ProteinMPNN / LigandMPNN)
+// ---------------------------------------------------------------------------
+
+const MODEL_CARD_RESIDUE_COLORS = {
+  hydrophobic: "#2f6f9f",
+  polar: "#2f8f6f",
+  positive: "#7a5ea8",
+  negative: "#b0515f",
+  special: "#d4a017",
+  other: "#8a9496",
+};
+
+// Rows of residues, one per design, with everything the design left alone drawn
+// pale: at a glance the reader sees which stretches of the target were rewritten
+// and which the designer would not touch.
+function designAlignmentSvg(matrix, designer) {
+  const width = 760;
+  const left = 34;
+  const right = 12;
+  const top = 58;
+  const rowHeight = Math.max(5, Math.min(9, 320 / Math.max(1, matrix.designs.length)));
+  const plotW = width - left - right;
+  const cell = plotW / matrix.length;
+  const height = top + rowHeight * (matrix.designs.length + 1) + 42;
+  const rateHeight = 26;
+  const x = (index) => left + index * cell;
+
+  // How often each position was rewritten, as a strip above the rows.
+  const rateBars = matrix.perPositionRate
+    .map((rate, index) => {
+      if (rate <= 0) return "";
+      const h = Math.max(0.8, rate * rateHeight);
+      return `<rect x="${x(index).toFixed(2)}" y="${(top - 8 - h).toFixed(2)}" width="${Math.max(
+        0.8,
+        cell - 0.3
+      ).toFixed(2)}" height="${h.toFixed(2)}" fill="#6b7f82" opacity="0.8" />`;
+    })
+    .join("");
+
+  const referenceRow = Array.from(matrix.reference)
+    .map(
+      (letter, index) =>
+        `<rect x="${x(index).toFixed(2)}" y="${top.toFixed(2)}" width="${Math.max(
+          0.8,
+          cell - 0.3
+        ).toFixed(2)}" height="${(rowHeight - 0.6).toFixed(2)}" fill="${
+          MODEL_CARD_RESIDUE_COLORS[aminoAcidClass(letter)]
+        }" opacity="0.5" />`
+    )
+    .join("");
+
+  const rows = matrix.designs
+    .map((design, rowIndex) => {
+      const y = top + rowHeight * (rowIndex + 1) + 3;
+      return design.changed
+        .map((index) => {
+          const letter = design.sequence[index];
+          return `<rect x="${x(index).toFixed(2)}" y="${y.toFixed(2)}" width="${Math.max(
+            0.8,
+            cell - 0.3
+          ).toFixed(2)}" height="${(rowHeight - 0.6).toFixed(2)}" fill="${
+            MODEL_CARD_RESIDUE_COLORS[aminoAcidClass(letter)]
+          }" />`;
+        })
+        .join("");
+    })
+    .join("");
+
+  const ticks = [];
+  for (let position = 0; position < matrix.length; position += 20) {
+    ticks.push(
+      `<text x="${x(position).toFixed(2)}" y="${(height - 24).toFixed(
+        2
+      )}" text-anchor="middle" fill="#213c3f" font-size="10">${position + 1}</text>`
+    );
+  }
+
+  const legend = ["hydrophobic", "polar", "positive", "negative", "special"]
+    .map((name, index) => {
+      const cx = left + index * 132;
+      return `<rect x="${cx}" y="8" width="9" height="9" fill="${MODEL_CARD_RESIDUE_COLORS[name]}" /><text x="${
+        cx + 14
+      }" y="16" fill="#213c3f" font-size="10">${svgSafe(t(`designCard.class.${name}`))}</text>`;
+    })
+    .join("");
+
+  return `<svg class="chart-svg" viewBox="0 0 ${width} ${height}" role="img" aria-label="${svgSafe(
+    t("designCard.alignment.title", { designer })
+  )}">
+    <rect x="0" y="0" width="${width}" height="${height}" fill="rgba(255,255,255,0.98)" />
+    ${legend}
+    ${rateBars}
+    <text x="4" y="${(top + rowHeight - 1).toFixed(2)}" fill="#213c3f" font-size="9">${svgSafe(
+      t("designCard.alignment.reference")
+    )}</text>
+    ${referenceRow}
+    <line x1="${left}" y1="${(top + rowHeight + 1.5).toFixed(2)}" x2="${(left + plotW).toFixed(
+      2
+    )}" y2="${(top + rowHeight + 1.5).toFixed(2)}" stroke="rgba(16,42,45,0.25)" />
+    ${rows}
+    ${ticks.join("")}
+    <text x="${(left + plotW / 2).toFixed(2)}" y="${(height - 8).toFixed(
+      2
+    )}" text-anchor="middle" fill="#213c3f" font-size="11">${svgSafe(t("designCard.alignment.x"))}</text>
+  </svg>`;
+}
+
+// A plain histogram of one column of numbers, with an optional marker line.
+function modelCardHistogramSvg(values, options = {}) {
+  const width = 760;
+  const height = 320;
+  const left = 56;
+  const right = 20;
+  const top = 24;
+  const bottom = 46;
+  const plotW = width - left - right;
+  const plotH = height - top - bottom;
+  const bins = histogramBins(values, options.binCount || 14);
+  if (!bins.length) return "";
+  let lo = bins[0].from;
+  let hi = bins[bins.length - 1].to;
+  (options.markers || []).forEach((marker) => {
+    const value = Number(marker.value);
+    if (!Number.isFinite(value)) return;
+    if (value < lo) lo = value - (hi - lo) * 0.04;
+    if (value > hi) hi = value + (hi - lo) * 0.04;
+  });
+  const span = hi - lo || 1;
+  const peak = Math.max(...bins.map((bin) => bin.count)) || 1;
+  const x = (value) => left + ((value - lo) / span) * plotW;
+  const y = (count) => top + plotH - (count / peak) * plotH;
+  const digits = Number.isInteger(options.tickDigits) ? options.tickDigits : 2;
+
+  const bars = bins
+    .map((bin) => {
+      const bx = x(bin.from);
+      const bw = Math.max(1, x(bin.to) - x(bin.from) - 2);
+      const by = y(bin.count);
+      let fill = options.color || "#2f6f9f";
+      if (options.markerValue !== undefined && options.markerValue !== null) {
+        const below = options.lowerIsBetter ? bin.from > options.markerValue : bin.to <= options.markerValue;
+        if (below) fill = "#b0515f";
+      }
+      return `<rect x="${bx.toFixed(2)}" y="${by.toFixed(2)}" width="${bw.toFixed(2)}" height="${(
+        top + plotH - by
+      ).toFixed(2)}" fill="${fill}" opacity="0.85" />`;
+    })
+    .join("");
+
+  const yTicks = [0, Math.round(peak / 2), peak]
+    .filter((value, index, arr) => arr.indexOf(value) === index)
+    .map((count) => {
+      const ty = y(count);
+      return `<line x1="${left}" y1="${ty.toFixed(2)}" x2="${(left + plotW).toFixed(
+        2
+      )}" y2="${ty.toFixed(2)}" stroke="rgba(16,42,45,0.12)" /><text x="${(left - 8).toFixed(
+        2
+      )}" y="${(ty + 4).toFixed(2)}" text-anchor="end" fill="#213c3f" font-size="11">${count}</text>`;
+    })
+    .join("");
+
+  const xTicks = [lo, lo + span / 2, hi]
+    .map(
+      (value) =>
+        `<text x="${x(value).toFixed(2)}" y="${(top + plotH + 18).toFixed(
+          2
+        )}" text-anchor="middle" fill="#213c3f" font-size="11">${value.toFixed(digits)}</text>`
+    )
+    .join("");
+
+  const markers = (options.markers || [])
+    .filter((marker) => Number.isFinite(Number(marker.value)) && marker.value >= lo && marker.value <= hi)
+    .map((marker) => {
+      const mx = x(Number(marker.value));
+      const color = marker.color || "#b0515f";
+      // A label on a line near the right edge would run off the chart, so it
+      // flips to the other side of its own line instead.
+      const flip = mx > left + plotW * 0.72;
+      return `<line x1="${mx.toFixed(2)}" y1="${top}" x2="${mx.toFixed(2)}" y2="${(top + plotH).toFixed(
+        2
+      )}" stroke="${color}" stroke-width="1.5" stroke-dasharray="5 4" /><text x="${(
+        mx + (flip ? -6 : 6)
+      ).toFixed(2)}" y="${(top + 14 + (marker.offset || 0)).toFixed(2)}" text-anchor="${
+        flip ? "end" : "start"
+      }" fill="${color}" font-size="11">${svgSafe(marker.label)}</text>`;
+    })
+    .join("");
+
+  return `<svg class="chart-svg" viewBox="0 0 ${width} ${height}" role="img" aria-label="${svgSafe(
+    options.title || ""
+  )}">
+    <rect x="0" y="0" width="${width}" height="${height}" fill="rgba(255,255,255,0.98)" />
+    ${yTicks}
+    ${bars}
+    ${markers}
+    <rect x="${left}" y="${top}" width="${plotW}" height="${plotH}" fill="none" stroke="rgba(16,42,45,0.2)" />
+    ${xTicks}
+    <text x="${(left + plotW / 2).toFixed(2)}" y="${(height - 8).toFixed(
+      2
+    )}" text-anchor="middle" fill="#213c3f" font-size="12">${svgSafe(options.xLabel || "")}</text>
+    <text x="14" y="${(top + plotH / 2).toFixed(2)}" text-anchor="middle" fill="#213c3f" font-size="12" transform="rotate(-90 14 ${(
+      top +
+      plotH / 2
+    ).toFixed(2)})">${svgSafe(options.yLabel || "")}</text>
+  </svg>`;
+}
+
+function buildDesignCard(summary, matrix, tier) {
+  const designerName = summary.designer === "ligandmpnn" ? "LigandMPNN" : "ProteinMPNN";
+  const { section, actions, metrics, body } = modelCardSection(
+    t("designCard.title", { designer: designerName }),
+    t("designCard.sub", {
+      count: String(summary.count),
+      tier: String(tier),
+      sources: Object.entries(summary.bySource)
+        .map(([name, count]) => `${name} ${count}`)
+        .join(", "),
+    })
+  );
+
+  const labels = {
+    score: t("designCard.metric.score"),
+    globalScore: t("designCard.metric.globalScore"),
+    confidence: t("designCard.metric.confidence"),
+    ligandConfidence: t("designCard.metric.ligandConfidence"),
+    recovery: t("designCard.metric.recovery"),
+  };
+  designMetrics(summary).forEach((metric) => {
+    metrics.appendChild(modelCardMetricTile(metric, labels[metric.key] || metric.key));
+  });
+
+  const view =
+    state.modelCardDesignView[summary.designer] === "chart" ||
+    state.modelCardDesignView[summary.designer] === "table"
+      ? state.modelCardDesignView[summary.designer]
+      : "alignment";
+  body.appendChild(
+    modelCardToggleRow(
+      [
+        { value: "alignment", label: t("designCard.tab.alignment") },
+        { value: "chart", label: t("modelCards.view.chart") },
+        { value: "table", label: t("modelCards.view.table") },
+      ],
+      view,
+      (value) => {
+        state.modelCardDesignView = { ...state.modelCardDesignView, [summary.designer]: value };
+        renderModelResultCards(state.currentRunId, { reuseCache: true });
+      }
+    )
+  );
+
+  let chartHolder = null;
+  if (view === "alignment" && matrix) {
+    chartHolder = modelCardChartHolder(
+      designAlignmentSvg(matrix, designerName),
+      t("designCard.alignment.caption", {
+        changed: modelCardNumber(matrix.meanChanged, 1),
+        length: String(matrix.length),
+        untouched: String(matrix.untouched),
+      })
+    );
+    body.appendChild(chartHolder);
+  } else if (view === "chart") {
+    const ligand = summary.designer === "ligandmpnn";
+    const values = ligand ? summary.confidence.values : summary.score.values;
+    chartHolder = modelCardChartHolder(
+      modelCardHistogramSvg(values, {
+        title: t("designCard.chart.title", { designer: designerName }),
+        xLabel: ligand ? t("designCard.metric.confidence") : t("designCard.metric.score"),
+        yLabel: t("designCard.chart.y"),
+        tickDigits: ligand ? 3 : 2,
+        markers: ligand
+          ? [{ value: Math.exp(-1), label: t("designCard.chart.goodMark") }]
+          : [
+              { value: 1, label: t("designCard.chart.goodMark") },
+              { value: DESIGN_RANDOM_NLL, label: t("designCard.chart.randomMark"), offset: 16 },
+            ],
+      }),
+      ligand ? t("designCard.chart.ligandCaption") : t("designCard.chart.caption", {
+        random: modelCardNumber(DESIGN_RANDOM_NLL, 2),
+      })
+    );
+    body.appendChild(chartHolder);
+  } else {
+    const ligand = summary.designer === "ligandmpnn";
+    const headers = [
+      t("designCard.table.id"),
+      ligand ? t("designCard.metric.confidence") : t("designCard.metric.score"),
+      ligand ? t("designCard.metric.ligandConfidence") : t("designCard.metric.globalScore"),
+      t("designCard.metric.recovery"),
+      t("designCard.table.changed"),
+    ];
+    const changedById = new Map((matrix?.designs || []).map((design) => [design.id, design.changedCount]));
+    const rows = summary.rows
+      .slice()
+      .sort((a, b) =>
+        ligand ? (b.confidence ?? -Infinity) - (a.confidence ?? -Infinity) : (a.score ?? Infinity) - (b.score ?? Infinity)
+      );
+    body.appendChild(
+      modelCardTable(
+        headers,
+        rows.map((row) => [
+          row.id,
+          {
+            text: modelCardNumber(ligand ? row.confidence : row.score, ligand ? 3 : 2),
+            className: "model-card-number",
+          },
+          {
+            text: modelCardNumber(ligand ? row.ligandConfidence : row.globalScore, ligand ? 3 : 2),
+            className: "model-card-number",
+          },
+          { text: modelCardNumber(row.recovery, 3), className: "model-card-number" },
+          {
+            text: changedById.has(row.id) ? String(changedById.get(row.id)) : "-",
+            className: "model-card-number",
+          },
+        ])
+      )
+    );
+  }
+
+  if (chartHolder) {
+    actions.appendChild(
+      modelCardButton(t("modelCards.download.png"), () => {
+        void downloadModelCardPng(chartHolder, buildExportFilename(`${designerName}_${view}`, "png"));
+      })
+    );
+  }
+  actions.appendChild(
+    modelCardButton(t("modelCards.download.fasta"), () => {
+      const fasta = summary.rows.map((row) => `>${row.id}\n${row.sequence}`).join("\n");
+      downloadTextFile(buildExportFilename(`${designerName}_designs`, "fasta"), `${fasta}\n`);
+    })
+  );
+  return section;
+}
+
+// ---------------------------------------------------------------------------
+// SoluProt card
+// ---------------------------------------------------------------------------
+
+function buildSoluprotCard(summary, tier) {
+  const { section, actions, metrics, body } = modelCardSection(
+    t("soluCard.title"),
+    t("soluCard.sub", {
+      count: String(summary.count),
+      tier: String(tier),
+      cutoff: modelCardNumber(summary.cutoff, 2),
+    })
+  );
+
+  const labels = {
+    best: t("soluCard.metric.best"),
+    median: t("soluCard.metric.median"),
+    passRate: t("soluCard.metric.passRate"),
+  };
+  soluprotMetrics(summary).forEach((metric) => {
+    metrics.appendChild(modelCardMetricTile(metric, labels[metric.key] || metric.key));
+  });
+
+  const view = state.modelCardSoluView === "table" ? "table" : "chart";
+  body.appendChild(
+    modelCardToggleRow(
+      [
+        { value: "chart", label: t("modelCards.view.chart") },
+        { value: "table", label: t("modelCards.view.table") },
+      ],
+      view,
+      (value) => {
+        state.modelCardSoluView = value;
+        renderModelResultCards(state.currentRunId, { reuseCache: true });
+      }
+    )
+  );
+
+  const values = summary.ids.map((id) => Number(summary.scoreById[id])).filter((v) => Number.isFinite(v));
+  let chartHolder = null;
+  if (view === "chart") {
+    const markers = [{ value: summary.cutoff, label: t("soluCard.chart.gate", { cutoff: modelCardNumber(summary.cutoff, 2) }) }];
+    if (Number.isFinite(summary.wtScore)) {
+      markers.push({
+        value: summary.wtScore,
+        label: t("soluCard.chart.wt", { score: modelCardNumber(summary.wtScore, 3) }),
+        color: "#2f8f6f",
+        offset: 16,
+      });
+    }
+    chartHolder = modelCardChartHolder(
+      modelCardHistogramSvg(values, {
+        title: t("soluCard.chart.title"),
+        xLabel: t("soluCard.chart.x"),
+        yLabel: t("soluCard.chart.y"),
+        tickDigits: 2,
+        markers,
+        markerValue: summary.cutoff,
+      }),
+      t("soluCard.chart.caption", {
+        pass: String(summary.passCount),
+        total: String(summary.count),
+        cutoff: modelCardNumber(summary.cutoff, 2),
+      })
+    );
+    body.appendChild(chartHolder);
+  } else {
+    const rows = summary.ids
+      .map((id) => ({ id, score: Number(summary.scoreById[id]) }))
+      .sort((a, b) => b.score - a.score);
+    body.appendChild(
+      modelCardTable(
+        [t("soluCard.table.id"), t("soluCard.table.score"), t("soluCard.table.verdict")],
+        rows.map((row) => [
+          row.id,
+          { text: modelCardNumber(row.score, 3), className: "model-card-number" },
+          {
+            text: row.score >= summary.cutoff ? t("soluCard.table.pass") : t("soluCard.table.fail"),
+            className: row.score >= summary.cutoff ? "model-card-yes" : "model-card-no",
+          },
+        ])
+      )
+    );
+  }
+
+  if (chartHolder) {
+    actions.appendChild(
+      modelCardButton(t("modelCards.download.png"), () => {
+        void downloadModelCardPng(chartHolder, buildExportFilename("soluprot", "png"));
+      })
+    );
+  }
+  actions.appendChild(
+    modelCardButton(t("modelCards.download.csv"), () => {
+      downloadTextFile(
+        buildExportFilename("soluprot_scores", "csv"),
+        modelCardCsv(
+          ["id", "soluprot", "passed"],
+          summary.ids.map((id) => [
+            id,
+            modelCardNumber(summary.scoreById[id], 4),
+            Number(summary.scoreById[id]) >= summary.cutoff ? "yes" : "no",
+          ])
+        )
+      );
+    })
+  );
+  return section;
+}
+
+// ---------------------------------------------------------------------------
+// PLACER card
+//
+// PLACER scores a predicted structure, so in this pipeline even the wild type
+// sits above the 2 A mark. The card therefore carries no verdict badge: the
+// cutoff is drawn as a reference line and said to be one in words.
+// ---------------------------------------------------------------------------
+
+function buildPlacerCard(summary, path) {
+  const { section, actions, metrics, body } = modelCardSection(
+    t("placerCard.title"),
+    t("placerCard.sub", {
+      scored: String(summary.scoredCount),
+      candidates: String(summary.candidateCount),
+      samples: String(summary.sampleCount ?? "-"),
+    })
+  );
+
+  const note = document.createElement("div");
+  note.className = "model-card-note";
+  note.textContent = t("placerCard.note", { cutoff: modelCardNumber(summary.cutoff, 2) });
+  body.appendChild(note);
+
+  const labels = {
+    best: t("placerCard.metric.best"),
+    medianBest: t("placerCard.metric.medianBest"),
+    medianAll: t("placerCard.metric.medianAll"),
+  };
+  placerMetrics(summary).forEach((metric) => {
+    const tile = modelCardMetricTile(metric, labels[metric.key] || metric.key);
+    const badge = document.createElement("span");
+    badge.className = "model-metric-badge model-metric-reference";
+    badge.textContent = t("placerCard.reference");
+    tile.querySelector(".model-metric-value")?.appendChild(badge);
+    const band = tile.querySelector(".model-metric-band");
+    if (band) band.textContent = t("placerCard.band", { cutoff: modelCardNumber(summary.cutoff, 2) });
+    metrics.appendChild(tile);
+  });
+
+  const view = state.modelCardPlacerView === "table" ? "table" : "chart";
+  body.appendChild(
+    modelCardToggleRow(
+      [
+        { value: "chart", label: t("modelCards.view.chart") },
+        { value: "table", label: t("modelCards.view.table") },
+      ],
+      view,
+      (value) => {
+        state.modelCardPlacerView = value;
+        renderModelResultCards(state.currentRunId, { reuseCache: true });
+      }
+    )
+  );
+
+  let chartHolder = null;
+  if (view === "chart") {
+    chartHolder = modelCardChartHolder(
+      modelCardHistogramSvg(summary.allPrmsd, {
+        title: t("placerCard.chart.title"),
+        xLabel: t("placerCard.chart.x"),
+        yLabel: t("placerCard.chart.y"),
+        color: "#7a5ea8",
+        tickDigits: 1,
+        markers: [
+          {
+            value: summary.cutoff,
+            label: t("placerCard.chart.cutoff", { cutoff: modelCardNumber(summary.cutoff, 2) }),
+          },
+        ],
+      }),
+      t("placerCard.chart.caption", {
+        models: String(summary.allPrmsd.length),
+        designs: String(summary.scoredCount),
+      })
+    );
+    body.appendChild(chartHolder);
+  } else {
+    body.appendChild(
+      modelCardTable(
+        [
+          t("placerCard.table.id"),
+          t("placerCard.table.best"),
+          t("placerCard.table.mean"),
+          t("placerCard.table.models"),
+          t("placerCard.table.lddt"),
+        ],
+        summary.rows.map((row) => [
+          row.id,
+          { text: row.error ? "-" : modelCardNumber(row.best, 2), className: "model-card-number" },
+          { text: row.error ? "-" : modelCardNumber(row.mean, 2), className: "model-card-number" },
+          { text: row.error ? "-" : modelCardNumber(row.modelCount, 0), className: "model-card-number" },
+          { text: row.error ? placerErrorText(row.error) : modelCardNumber(row.lddt, 3), className: "model-card-number" },
+        ])
+      )
+    );
+  }
+
+  if (chartHolder) {
+    actions.appendChild(
+      modelCardButton(t("modelCards.download.png"), () => {
+        void downloadModelCardPng(chartHolder, buildExportFilename("placer_prmsd", "png"));
+      })
+    );
+  }
+  actions.appendChild(
+    modelCardButton(t("modelCards.download.csv"), () => {
+      downloadTextFile(
+        buildExportFilename("placer_prmsd", "csv"),
+        modelCardCsv(
+          ["id", "ligand", "prmsd_best", "prmsd_mean", "models", "lddt"],
+          summary.rows.map((row) => [
+            row.id,
+            row.ligand,
+            modelCardNumber(row.best, 4),
+            modelCardNumber(row.mean, 4),
+            modelCardNumber(row.modelCount, 0),
+            modelCardNumber(row.lddt, 4),
+          ])
+        )
+      );
+    })
+  );
+  return section;
+}
+
+// ---------------------------------------------------------------------------
+// Reading the files and putting the cards on screen
+// ---------------------------------------------------------------------------
+
+async function readModelCardJson(runId, path, maxBytes = 2_000_000) {
+  try {
+    const result = await apiCall("pipeline.read_artifact", { run_id: runId, path, max_bytes: maxBytes });
+    const text = typeof result?.text === "string" ? result.text : "";
+    if (!text.trim()) return null;
+    return JSON.parse(text);
+  } catch (_err) {
+    // A stage that never ran leaves no file, and that is not an error here.
+    return null;
+  }
+}
+
+// Which conservation tiers this run wrote scores for.
+function modelCardTierPaths(artifacts) {
+  const tiers = new Set();
+  (artifacts || []).forEach((item) => {
+    const match = /^tiers\/([^/]+)\/af2_scores\.json$/.exec(String(item?.path || ""));
+    if (match) tiers.add(match[1]);
+  });
+  return Array.from(tiers).sort();
+}
+
+// The ensemble costs ten file reads and a few hundred superpositions, so it is
+// read once per run and kept; polling must not pay for it again.
+async function loadBackboneEnsemble(runId, stage, summary) {
+  const ids = summary.acceptedIds.length ? summary.acceptedIds : [];
+  if (!ids.length) return null;
+  // A live run can accept more structures later, so the cache is keyed on the
+  // list that was read, not on the run alone.
+  const cacheKey = `${runId}::${stage}::${ids.join(",")}`;
+  const cached = state.modelCardEnsembleByRunId[cacheKey];
+  if (cached) return cached;
+  const entries = [];
+  for (const id of ids) {
+    const safe = String(id || "");
+    if (!safe || /[\\/]/.test(safe)) continue;
     try {
       const result = await apiCall("pipeline.read_artifact", {
         run_id: runId,
-        path,
-        max_bytes: 2_000_000,
+        path: `${stage}/designs/${safe}.pdb`,
+        max_bytes: 1_000_000,
       });
-      const text = typeof result?.text === "string" ? result.text : "";
-      if (!text.trim()) continue;
-      sections.push(placerTierSection(JSON.parse(text), path));
+      const pdb = typeof result?.text === "string" ? result.text : "";
+      if (!pdb.trim()) continue;
+      entries.push({ id: safe, pdb, trace: parseCaTrace(pdb), resi: parseCaResidueNumbers(pdb) });
     } catch (_err) {
-      // One unreadable tier file should not hide the others.
+      // One missing structure should not cost us the rest of the ensemble.
     }
   }
-  if (runId !== String(state.currentRunId || "").trim()) return;
-  if (!sections.length) {
-    card.hidden = true;
-    body.replaceChildren();
+  if (!entries.length) return null;
+  const ensemble = analyzeEnsemble(entries, summary.cutoff);
+  if (!ensemble) return null;
+  const payload = { ensemble, entries };
+  state.modelCardEnsembleByRunId = { ...state.modelCardEnsembleByRunId, [cacheKey]: payload };
+  return payload;
+}
+
+async function renderModelResultCards(runIdArg = state.currentRunId, { reuseCache = false } = {}) {
+  const holder = el.modelResultCards;
+  if (!holder) return;
+  const runId = String(runIdArg || "").trim();
+  if (!runId) {
+    holder.replaceChildren();
     return;
   }
-  const note = document.createElement("div");
-  note.className = "placer-note";
-  note.textContent = t("placerResult.note");
-  body.replaceChildren(note, ...sections);
-  card.hidden = false;
+  if (state.modelCardRunId !== runId) {
+    // A different run starts from a clean selection.
+    state.modelCardRunId = runId;
+    state.modelCardBackboneMember = { rfd3: null, bioemu: null };
+    state.modelCardEnsembleByRunId = {};
+  }
+
+  let payload = reuseCache ? state.modelCardDataByRunId[runId] : null;
+  if (!payload) {
+    const tiers = modelCardTierPaths(state.artifacts);
+    const tier = tiers.length ? tiers[0] : "";
+    const read = (path, bytes) => readModelCardJson(runId, path, bytes);
+    const [
+      rfd3Gate,
+      rfd3Mode,
+      rfd3Diversity,
+      bioemuGate,
+      bioemuRequest,
+      wtMetrics,
+      wtSoluprot,
+      soluprot,
+    ] = await Promise.all([
+      read("rfd3/target_gate_summary.json", 400_000),
+      read("rfd3/mode.json", 100_000),
+      read("rfd3/diversity_summary.json", 200_000),
+      read("bioemu/target_gate_summary.json", 400_000),
+      read("bioemu/request.json", 400_000),
+      read("wt/metrics.json", 200_000),
+      read("wt/soluprot.json", 200_000),
+      tier ? read(`tiers/${tier}/soluprot.json`, 2_000_000) : Promise.resolve(null),
+    ]);
+
+    const folding = [];
+    for (const name of tiers) {
+      const summary = foldingScoreSummary(await read(`tiers/${name}/af2_scores.json`, 4_000_000));
+      if (summary) folding.push({ tier: name, summary });
+    }
+
+    // The design stage writes one FASTA for the tier; the target's own sequence
+    // is what every design is compared against.
+    let designs = null;
+    if (tier) {
+      const [fasta, target] = await Promise.all([
+        readModelCardText(runId, `tiers/${tier}/designs.fasta`, 2_000_000),
+        readModelCardText(runId, "target.fasta", 200_000),
+      ]);
+      const rows = fasta ? parseDesignFasta(fasta) : [];
+      if (rows.length) {
+        const reference = String(target || "")
+          .split("\n")
+          .filter((line) => line && !line.startsWith(">"))
+          .join("")
+          .trim();
+        designs = { tier, rows, reference };
+      }
+    }
+
+    const placer = [];
+    for (const path of placerResultPaths(state.artifacts)) {
+      const summary = placerSummary(await read(path, 4_000_000));
+      if (summary) placer.push({ path, summary });
+    }
+
+    payload = {
+      backbones: [
+        { stage: "rfd3", summary: bioemuGateSummary(rfd3Gate, rfd3Mode), diversity: rfd3Diversity },
+        { stage: "bioemu", summary: bioemuGateSummary(bioemuGate, bioemuRequest) },
+      ].filter((entry) => entry.summary),
+      designs,
+      soluprot: soluprot ? { tier, summary: soluprotSummary(soluprot, wtSoluprot) } : null,
+      folding,
+      placer,
+      wtPlddt: Number(wtMetrics?.af2?.best_plddt),
+    };
+    state.modelCardDataByRunId = { [runId]: payload };
+  }
+  if (runId !== String(state.currentRunId || "").trim()) return;
+
+  // The cards follow the order the pipeline ran in.
+  const cards = [];
+  for (const entry of payload.backbones) {
+    const loaded = await loadBackboneEnsemble(runId, entry.stage, entry.summary);
+    if (runId !== String(state.currentRunId || "").trim()) return;
+    cards.push(
+      buildBackboneCard(
+        entry.stage,
+        entry.summary,
+        loaded ? loaded.ensemble : null,
+        loaded ? loaded.entries : [],
+        { diversity: entry.diversity }
+      )
+    );
+  }
+
+  if (payload.designs) {
+    const matrixByDesigner = {};
+    ["proteinmpnn", "ligandmpnn"].forEach((designer) => {
+      const summary = designSummary(payload.designs.rows, designer);
+      if (!summary) return;
+      matrixByDesigner[designer] = payload.designs.reference
+        ? mutationMatrix(payload.designs.reference, summary.rows)
+        : null;
+      cards.push(buildDesignCard(summary, matrixByDesigner[designer], payload.designs.tier));
+    });
+  }
+
+  if (payload.soluprot && payload.soluprot.summary) {
+    cards.push(buildSoluprotCard(payload.soluprot.summary, payload.soluprot.tier));
+  }
+  payload.folding.forEach((entry) => {
+    cards.push(buildFoldingCard(entry.summary, { tier: entry.tier, wtPlddt: payload.wtPlddt }));
+  });
+  payload.placer.forEach((entry) => {
+    cards.push(buildPlacerCard(entry.summary, entry.path));
+  });
+
+  if (!cards.length) {
+    const note = document.createElement("div");
+    note.className = "placeholder";
+    note.textContent = t("modelCards.empty");
+    holder.replaceChildren(note);
+    return;
+  }
+  holder.replaceChildren(...cards);
+}
+
+// Some of the stage outputs are plain text, not JSON.
+async function readModelCardText(runId, path, maxBytes = 1_000_000) {
+  try {
+    const result = await apiCall("pipeline.read_artifact", { run_id: runId, path, max_bytes: maxBytes });
+    return typeof result?.text === "string" ? result.text : "";
+  } catch (_err) {
+    return "";
+  }
 }
 
 function renderAgentPanel(items) {

@@ -7657,3 +7657,206 @@ textarea:focus-visible {
   font-size: 13px;
   color: var(--text-muted);
 }
+
+/* Per-model result cards in the monitor: one card per model, each with its
+   headline numbers, the band they are judged against, and its own picture. */
+.model-card-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.model-card {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #fff;
+  padding: 14px 16px 16px;
+}
+.model-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: flex-start;
+  justify-content: space-between;
+}
+.model-card-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+.model-card-sub {
+  margin: 4px 0 0;
+  font-size: 12px;
+  color: var(--text-muted);
+  line-height: 1.5;
+}
+.model-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.model-metric-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 12px;
+  margin: 14px 0 4px;
+}
+.model-metric {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--brand-wash);
+  padding: 10px 12px;
+}
+.model-metric-label {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+.model-metric-value {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 4px 0 6px;
+}
+.model-metric-number {
+  font-size: 26px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+.model-metric-badge {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+.model-metric-good {
+  background: rgba(47, 143, 111, 0.16);
+  color: #1f6a51;
+}
+.model-metric-fair {
+  background: rgba(212, 160, 23, 0.18);
+  color: #8a6508;
+}
+.model-metric-poor {
+  background: rgba(176, 81, 95, 0.16);
+  color: #8e3340;
+}
+.model-metric-band {
+  font-size: 11px;
+  color: var(--text-muted);
+  line-height: 1.45;
+}
+.model-card-body {
+  margin-top: 10px;
+}
+.model-card-toggle {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 10px 0;
+}
+.model-card-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  padding: 4px 11px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--ink-soft);
+  cursor: pointer;
+}
+.model-card-chip:hover {
+  border-color: var(--brand);
+}
+.model-card-chip.is-active {
+  border-color: var(--brand);
+  background: var(--brand-wash);
+  color: var(--ink);
+  font-weight: 600;
+}
+.model-card-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  display: inline-block;
+}
+.model-card-viewer {
+  height: 320px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  position: relative;
+  overflow: hidden;
+  background: #fff;
+}
+.model-card-caption {
+  margin-top: 6px;
+  font-size: 12px;
+  color: var(--text-muted);
+  line-height: 1.5;
+}
+.model-card-chart {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 8px;
+  background: #fff;
+}
+.model-card-table-wrap {
+  max-height: 360px;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.model-card-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  background: #fff;
+}
+.model-card-table th,
+.model-card-table td {
+  padding: 6px 10px;
+  text-align: left;
+  border-bottom: 1px solid var(--line);
+  white-space: nowrap;
+}
+.model-card-table th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--brand-wash);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+.model-card-table tr:last-child td {
+  border-bottom: none;
+}
+.model-card-number {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.model-card-yes {
+  color: #1f6a51;
+  font-weight: 600;
+}
+.model-card-no {
+  color: var(--text-muted);
+}
+
+/* A number a model reports that carries no verdict, and the sentence that says
+   why it carries none. */
+.model-metric-reference {
+  background: rgba(107, 127, 130, 0.16);
+  color: #4a5c5f;
+}
+.model-card-note {
+  margin: 8px 0 2px;
+  padding: 8px 10px;
+  border-left: 3px solid var(--line);
+  background: var(--brand-wash);
+  border-radius: 0 8px 8px 0;
+  font-size: 12px;
+  color: var(--text-muted);
+  line-height: 1.55;
+}

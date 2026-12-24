@@ -1,0 +1,6 @@
+{
+  "num_samples": 10,
+  "max_return_structures": 10,
+  "target_rmsd_cutoff": 2.0,
+  "model_name": "bioemu2"
+}

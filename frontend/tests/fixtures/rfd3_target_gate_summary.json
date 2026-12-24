@@ -1,0 +1,46 @@
+{
+  "source": "rfd3",
+  "method": "target_ca_rmsd_dssp_non_loop",
+  "applied": true,
+  "mask_applied": true,
+  "mask_mode": "dssp_non_loop_reference",
+  "mask_residue_count": 74,
+  "cutoff": 2.0,
+  "design_chains": [
+    "A"
+  ],
+  "input_count": 11,
+  "accepted_count": 10,
+  "rejected_count": 1,
+  "accepted_ids": [
+    "rfd3_inputs_spec-1_0_model_0",
+    "rfd3_inputs_spec-1_0_model_1",
+    "rfd3_inputs_spec-1_0_model_2",
+    "rfd3_inputs_spec-1_0_model_3",
+    "rfd3_inputs_spec-1_0_model_4",
+    "rfd3_inputs_spec-1_0_model_6",
+    "rfd3_inputs_spec-1_0_model_7",
+    "rfd3_inputs_spec-1_0_model_8",
+    "rfd3_inputs_spec-1_0_model_9",
+    "rfd3_inputs_spec-1_0_model_0_retry_1_1"
+  ],
+  "rejected_ids": [
+    "rfd3_inputs_spec-1_0_model_5"
+  ],
+  "missing_rmsd_ids": [],
+  "rmsd_by_id": {
+    "rfd3_inputs_spec-1_0_model_0": 1.1192581101476318,
+    "rfd3_inputs_spec-1_0_model_1": 1.5019842892095778,
+    "rfd3_inputs_spec-1_0_model_2": 1.222903940177477,
+    "rfd3_inputs_spec-1_0_model_3": 1.7307744356131345,
+    "rfd3_inputs_spec-1_0_model_4": 1.9032295115922861,
+    "rfd3_inputs_spec-1_0_model_5": 2.284434312014098,
+    "rfd3_inputs_spec-1_0_model_6": 1.3524564395615164,
+    "rfd3_inputs_spec-1_0_model_7": 1.356456412994861,
+    "rfd3_inputs_spec-1_0_model_8": 1.2012875714757154,
+    "rfd3_inputs_spec-1_0_model_9": 1.4636419375593452,
+    "rfd3_inputs_spec-1_0_model_0_retry_1_1": 1.711448836659843
+  },
+  "chain_remap_by_id": {},
+  "reference_renumbered_ids": []
+}

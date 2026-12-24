@@ -1,0 +1,15 @@
+{
+  "mode": "local_diversify",
+  "requested_partial_t": 5.0,
+  "effective_partial_t": 5.0,
+  "sampling_strategy": "auto",
+  "fail_on_duplicate_backbones": false,
+  "target_rmsd_cutoff": 2.0,
+  "backbone_filter_use_dssp": true,
+  "max_attempted_designs": 30,
+  "requested_final_count": 10,
+  "target_gate_design_chains": [
+    "A"
+  ],
+  "target_gate_reference_sha256": "6fbb3d5c324e717fe7284703426e74ea58191431720daab1b2faa0bbb6430f30"
+}

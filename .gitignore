@@ -51,6 +51,10 @@ rfd3-runpod/
 # 모델 레지스트리의 런타임 미러. 산출물이 아니라 배포되어야 하는 소스다 -
 # 이 파일이 없으면 서비스가 YAML 로 넘어가고 PyYAML 없는 환경에서 죽는다.
 !/pipeline-mcp/src/pipeline_mcp/model_registry/*.json
+# 프런트 시험이 쓰는 고정 입력. 실제 실행이 남긴 파일을 그대로 넣어 두었으므로,
+# 이 파일들이 빠지면 모델 결과 카드 시험이 기준값을 잃고 실패한다.
+!/frontend/tests/fixtures/*.json
+!/frontend/tests/fixtures/*.fasta
 /af2_wt_*_job.json
 
 # --- Public release package allowlist ---

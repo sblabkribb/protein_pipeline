@@ -1334,12 +1334,6 @@
                   </div>
                   <div id="bioemuRetryBody"></div>
                 </section>
-                <section id="placerResultCard" class="placer-result-card" hidden>
-                  <div class="status-subtitle" data-i18n="placerResult.title">
-                    Binding site score (PLACER)
-                  </div>
-                  <div id="placerResultBody"></div>
-                </section>
                 <div id="workflowReviewPanel" class="workflow-review hidden"></div>
                 <div class="status-actions">
                   <button id="pollBtn" class="ghost" data-i18n="monitor.poll">Poll Now</button>
@@ -1382,6 +1376,20 @@
                   </button>
                 </div>
                 <div id="monitorMessages" class="messages monitor-messages"></div>
+              </div>
+            </div>
+
+            <div class="panel panel-block span-2 monitor-model-panel">
+              <div class="panel-header">
+                <h3 data-i18n="modelCards.title">Model Results</h3>
+                <p data-i18n="modelCards.desc">
+                  What each model produced in this run, and how to read it.
+                </p>
+              </div>
+              <div id="modelResultCards" class="model-card-stack">
+                <div class="placeholder" data-i18n="modelCards.empty">
+                  No model has written scored results for this run yet.
+                </div>
               </div>
             </div>
 
@@ -2475,6 +2483,6 @@
     integrity="sha384-gCVNmzC8IyU7AmfDiNbHLpM9ac5VhQb2mfDURiTqHrnEcI2qp/JsQVeeEd3sLdfq"
     crossorigin="anonymous"
     referrerpolicy="no-referrer"></script>
-    <script type="module" src="./app.js?v=20261223_18"></script>
+    <script type="module" src="./app.js?v=20261224_2"></script>
   </body>
 </html>

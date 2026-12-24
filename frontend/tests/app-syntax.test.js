@@ -598,21 +598,79 @@ test("Workflow Studio offers BioEmu2, LigandMPNN and PLACER with its other stage
   assert.match(src, /if \(id === "placer_validate"\) rerenderFn\(\)/);
 });
 
-test("the monitor shows PLACER's binding-site scores without trusting the file's text as markup", () => {
+test("PLACER's numbers are shown as a reference, never as a standalone verdict", () => {
   const src = readFileSync(new URL("../app.js", import.meta.url), "utf8");
-  // Every value from the result file reaches the page as text, never as markup.
-  const card = src.slice(src.indexOf("function placerCandidateRow("), src.indexOf("async function renderPlacerResults("));
-  assert.ok(!/innerHTML/.test(card), "the card must not build markup from the file");
-  assert.match(card, /id\.textContent = String\(entry\?\.id \|\| "-"\)/);
-  // The worker reports prmsd_best, not prmsd: reading the wrong key empties the column.
-  assert.match(card, /Number\(summary\.prmsd_best\)/);
-  assert.ok(!/summary\.prmsd\b(?!_)/.test(card), "the card must not read a plain summary.prmsd");
-  assert.match(card, /summary\?\.trustworthy === "boolean" \? summary\.trustworthy/);
-  assert.match(card, /verdict\.textContent = placerErrorText\(String\(entry\.error\)\)/);
-  // Only the run's own PLACER files are read.
+  const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
+
+  // The old status-panel card ruled each design pass or fail on prmsd alone.
+  // PLACER scores a predicted structure, so that verdict could not be earned.
+  assert.doesNotMatch(html, /id="placerResultCard"/);
+  assert.ok(!/function placerCandidateRow\(/.test(src), "the old verdict table must be gone");
+  assert.ok(!/renderPlacerResults/.test(src), "the old card must no longer be rendered");
+
+  // The card that replaced it attaches no band to any of its numbers.
+  const card = src.slice(src.indexOf("function buildPlacerCard("), src.indexOf("// ---", src.indexOf("function buildPlacerCard(")));
+  assert.match(card, /model-metric-reference/);
+  assert.match(card, /t\("placerCard\.reference"\)/);
+  assert.match(card, /t\("placerCard\.note"/);
+  assert.ok(!/placerCard\.(pass|fail)/.test(card), "the card must not call a design passed or failed");
+  const lib = readFileSync(new URL("../lib/model-cards.js", import.meta.url), "utf8");
+  assert.match(lib, /band: null, reference: true/);
+
+  // Only the run's own PLACER files are read, and the worker's reasons still
+  // reach the reader in their own language.
   assert.match(src, /\/\^placer\\\/tier_\[\^\/\]\+\\\.json\$\//);
-  // Both languages carry the card's text.
-  for (const key of ["placerResult.title", "placerResult.summary", "placerResult.pass", "placerResult.passOf", "placerResult.error.noModel"]) {
-    assert.equal((src.match(new RegExp(`"${key.replace(".", "\\.")}":`, "g")) || []).length, 2, `${key} needs EN and KO`);
+  assert.match(src, /placerErrorText\(row\.error\)/);
+  for (const key of ["placerCard.note", "placerCard.reference", "placerCard.band", "placerResult.error.noModel"]) {
+    assert.equal((src.match(new RegExp(`"${key.replace(/\./g, "\\.")}":`, "g")) || []).length, 2, `${key} needs EN and KO`);
+  }
+});
+
+test("the monitor's model cards are wired up and say everything in both languages", () => {
+  const src = readFileSync(new URL("../app.js", import.meta.url), "utf8");
+  const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  const styles = readFileSync(new URL("../styles.css", import.meta.url), "utf8");
+
+  // The panel, its element handle, and the call that fills it after a refresh.
+  assert.match(html, /id="modelResultCards"/);
+  assert.match(src, /modelResultCards: document\.getElementById\("modelResultCards"\)/);
+  assert.match(src, /void renderModelResultCards\(runId\)/);
+  assert.match(src, /from "\.\/lib\/model-cards\.js"/);
+  assert.match(styles, /\.model-metric-badge/);
+
+  // Values from the run's own files reach the page as text, not as markup; the
+  // only markup the cards build is the charts they draw themselves.
+  const card = src.slice(
+    src.indexOf("function modelCardMetricTile("),
+    src.indexOf("function modelCardChartHolder(")
+  );
+  assert.ok(!/innerHTML/.test(card), "a metric tile must not build markup");
+  assert.match(card, /number\.textContent = /);
+  assert.match(card, /badge\.textContent = verdictText/);
+
+  // A structure is read by id from the run's own BioEmu folder and nowhere else.
+  assert.match(src, /path: `\$\{stage\}\/designs\/\$\{safe\}\.pdb`/);
+  assert.match(src, /if \(!safe \|\| \/\[\\\\\/\]\/\.test\(safe\)\) continue/);
+
+  // Nothing picked yet must not silently mean the first structure.
+  assert.match(src, /picked === null \|\| picked === undefined \? -1 : Number\(picked\)/);
+
+  for (const key of [
+    "modelCards.title",
+    "modelCards.verdict.good",
+    "modelCards.band.lower",
+    "modelCards.band.range",
+    "bioemuCard.title",
+    "bioemuCard.metric.bestRmsd",
+    "bioemuCard.pca.method",
+    "foldCard.title",
+    "foldCard.metric.passRate",
+    "foldCard.chart.caption",
+  ]) {
+    assert.equal(
+      (src.match(new RegExp(`"${key.replace(/\./g, "\\.")}":`, "g")) || []).length,
+      2,
+      `${key} needs EN and KO`
+    );
   }
 });

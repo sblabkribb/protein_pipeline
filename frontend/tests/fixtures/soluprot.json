@@ -1,0 +1,409 @@
+{
+  "scores": {
+    "rfd3_inputs_spec-1_0_model_0:sample_1": 0.8099,
+    "rfd3_inputs_spec-1_0_model_0:sample_2": 0.7539,
+    "rfd3_inputs_spec-1_0_model_0:lm1": 0.6775,
+    "rfd3_inputs_spec-1_0_model_0:lm2": 0.7315,
+    "rfd3_inputs_spec-1_0_model_1:sample_1": 0.8795,
+    "rfd3_inputs_spec-1_0_model_1:sample_2": 0.8446,
+    "rfd3_inputs_spec-1_0_model_1:lm1": 0.6833,
+    "rfd3_inputs_spec-1_0_model_1:lm2": 0.7169,
+    "rfd3_inputs_spec-1_0_model_2:sample_1": 0.7425,
+    "rfd3_inputs_spec-1_0_model_2:sample_2": 0.785,
+    "rfd3_inputs_spec-1_0_model_2:lm1": 0.7033,
+    "rfd3_inputs_spec-1_0_model_2:lm2": 0.6727,
+    "rfd3_inputs_spec-1_0_model_3:sample_1": 0.8138,
+    "rfd3_inputs_spec-1_0_model_3:sample_2": 0.838,
+    "rfd3_inputs_spec-1_0_model_3:lm1": 0.8207,
+    "rfd3_inputs_spec-1_0_model_3:lm2": 0.8414,
+    "rfd3_inputs_spec-1_0_model_4:sample_1": 0.8788,
+    "rfd3_inputs_spec-1_0_model_4:sample_2": 0.8541,
+    "rfd3_inputs_spec-1_0_model_4:lm1": 0.8762,
+    "rfd3_inputs_spec-1_0_model_4:lm2": 0.8686,
+    "rfd3_inputs_spec-1_0_model_6:sample_1": 0.7386,
+    "rfd3_inputs_spec-1_0_model_6:sample_2": 0.8422,
+    "rfd3_inputs_spec-1_0_model_6:lm1": 0.8089,
+    "rfd3_inputs_spec-1_0_model_6:lm2": 0.7591,
+    "rfd3_inputs_spec-1_0_model_7:sample_1": 0.8944,
+    "rfd3_inputs_spec-1_0_model_7:sample_2": 0.9163,
+    "rfd3_inputs_spec-1_0_model_7:lm1": 0.7796,
+    "rfd3_inputs_spec-1_0_model_7:lm2": 0.8803,
+    "rfd3_inputs_spec-1_0_model_8:sample_1": 0.8313,
+    "rfd3_inputs_spec-1_0_model_8:sample_2": 0.8746,
+    "rfd3_inputs_spec-1_0_model_8:lm1": 0.6838,
+    "rfd3_inputs_spec-1_0_model_8:lm2": 0.7356,
+    "rfd3_inputs_spec-1_0_model_9:sample_1": 0.7289,
+    "rfd3_inputs_spec-1_0_model_9:sample_2": 0.8035,
+    "rfd3_inputs_spec-1_0_model_9:lm1": 0.7665,
+    "rfd3_inputs_spec-1_0_model_9:lm2": 0.8161,
+    "rfd3_inputs_spec-1_0_model_0_retry_1_1:sample_1": 0.9353,
+    "rfd3_inputs_spec-1_0_model_0_retry_1_1:sample_2": 0.8999,
+    "rfd3_inputs_spec-1_0_model_0_retry_1_1:lm1": 0.8375,
+    "rfd3_inputs_spec-1_0_model_0_retry_1_1:lm2": 0.7149,
+    "bioemu_000:sample_1": 0.8568,
+    "bioemu_000:sample_2": 0.7777,
+    "bioemu_000:lm1": 0.795,
+    "bioemu_000:lm2": 0.8322,
+    "bioemu_001:sample_1": 0.8301,
+    "bioemu_001:sample_2": 0.8119,
+    "bioemu_001:lm1": 0.8447,
+    "bioemu_001:lm2": 0.7757,
+    "bioemu_002:sample_1": 0.8609,
+    "bioemu_002:sample_2": 0.8362,
+    "bioemu_002:lm1": 0.8112,
+    "bioemu_002:lm2": 0.8088,
+    "bioemu_005:sample_1": 0.7158,
+    "bioemu_005:sample_2": 0.83,
+    "bioemu_005:lm1": 0.5824,
+    "bioemu_005:lm2": 0.8471,
+    "bioemu_007:sample_1": 0.8278,
+    "bioemu_007:sample_2": 0.8628,
+    "bioemu_007:lm1": 0.7864,
+    "bioemu_007:lm2": 0.8378,
+    "bioemu_002_retry_1_3:sample_1": 0.8519,
+    "bioemu_002_retry_1_3:sample_2": 0.902,
+    "bioemu_002_retry_1_3:lm1": 0.8478,
+    "bioemu_002_retry_1_3:lm2": 0.8454,
+    "bioemu_003_retry_1_4:sample_1": 0.7621,
+    "bioemu_003_retry_1_4:sample_2": 0.5786,
+    "bioemu_003_retry_1_4:lm1": 0.8062,
+    "bioemu_003_retry_1_4:lm2": 0.7937,
+    "bioemu_000_retry_2_1:sample_1": 0.5785,
+    "bioemu_000_retry_2_1:sample_2": 0.7905,
+    "bioemu_000_retry_2_1:lm1": 0.8831,
+    "bioemu_000_retry_2_1:lm2": 0.6801,
+    "bioemu_001_retry_2_2:sample_1": 0.7188,
+    "bioemu_001_retry_2_2:sample_2": 0.6899,
+    "bioemu_001_retry_2_2:lm1": 0.8771,
+    "bioemu_001_retry_2_2:lm2": 0.7975,
+    "bioemu_002_retry_2_3:sample_1": 0.8025,
+    "bioemu_002_retry_2_3:sample_2": 0.8456,
+    "bioemu_002_retry_2_3:lm1": 0.8595,
+    "bioemu_002_retry_2_3:lm2": 0.8065
+  },
+  "scores_by_chain": {
+    "rfd3_inputs_spec-1_0_model_0:sample_1": {
+      "chain_1": 0.8099
+    },
+    "rfd3_inputs_spec-1_0_model_0:sample_2": {
+      "chain_1": 0.7539
+    },
+    "rfd3_inputs_spec-1_0_model_0:lm1": {
+      "chain_1": 0.6775
+    },
+    "rfd3_inputs_spec-1_0_model_0:lm2": {
+      "chain_1": 0.7315
+    },
+    "rfd3_inputs_spec-1_0_model_1:sample_1": {
+      "chain_1": 0.8795
+    },
+    "rfd3_inputs_spec-1_0_model_1:sample_2": {
+      "chain_1": 0.8446
+    },
+    "rfd3_inputs_spec-1_0_model_1:lm1": {
+      "chain_1": 0.6833
+    },
+    "rfd3_inputs_spec-1_0_model_1:lm2": {
+      "chain_1": 0.7169
+    },
+    "rfd3_inputs_spec-1_0_model_2:sample_1": {
+      "chain_1": 0.7425
+    },
+    "rfd3_inputs_spec-1_0_model_2:sample_2": {
+      "chain_1": 0.785
+    },
+    "rfd3_inputs_spec-1_0_model_2:lm1": {
+      "chain_1": 0.7033
+    },
+    "rfd3_inputs_spec-1_0_model_2:lm2": {
+      "chain_1": 0.6727
+    },
+    "rfd3_inputs_spec-1_0_model_3:sample_1": {
+      "chain_1": 0.8138
+    },
+    "rfd3_inputs_spec-1_0_model_3:sample_2": {
+      "chain_1": 0.838
+    },
+    "rfd3_inputs_spec-1_0_model_3:lm1": {
+      "chain_1": 0.8207
+    },
+    "rfd3_inputs_spec-1_0_model_3:lm2": {
+      "chain_1": 0.8414
+    },
+    "rfd3_inputs_spec-1_0_model_4:sample_1": {
+      "chain_1": 0.8788
+    },
+    "rfd3_inputs_spec-1_0_model_4:sample_2": {
+      "chain_1": 0.8541
+    },
+    "rfd3_inputs_spec-1_0_model_4:lm1": {
+      "chain_1": 0.8762
+    },
+    "rfd3_inputs_spec-1_0_model_4:lm2": {
+      "chain_1": 0.8686
+    },
+    "rfd3_inputs_spec-1_0_model_6:sample_1": {
+      "chain_1": 0.7386
+    },
+    "rfd3_inputs_spec-1_0_model_6:sample_2": {
+      "chain_1": 0.8422
+    },
+    "rfd3_inputs_spec-1_0_model_6:lm1": {
+      "chain_1": 0.8089
+    },
+    "rfd3_inputs_spec-1_0_model_6:lm2": {
+      "chain_1": 0.7591
+    },
+    "rfd3_inputs_spec-1_0_model_7:sample_1": {
+      "chain_1": 0.8944
+    },
+    "rfd3_inputs_spec-1_0_model_7:sample_2": {
+      "chain_1": 0.9163
+    },
+    "rfd3_inputs_spec-1_0_model_7:lm1": {
+      "chain_1": 0.7796
+    },
+    "rfd3_inputs_spec-1_0_model_7:lm2": {
+      "chain_1": 0.8803
+    },
+    "rfd3_inputs_spec-1_0_model_8:sample_1": {
+      "chain_1": 0.8313
+    },
+    "rfd3_inputs_spec-1_0_model_8:sample_2": {
+      "chain_1": 0.8746
+    },
+    "rfd3_inputs_spec-1_0_model_8:lm1": {
+      "chain_1": 0.6838
+    },
+    "rfd3_inputs_spec-1_0_model_8:lm2": {
+      "chain_1": 0.7356
+    },
+    "rfd3_inputs_spec-1_0_model_9:sample_1": {
+      "chain_1": 0.7289
+    },
+    "rfd3_inputs_spec-1_0_model_9:sample_2": {
+      "chain_1": 0.8035
+    },
+    "rfd3_inputs_spec-1_0_model_9:lm1": {
+      "chain_1": 0.7665
+    },
+    "rfd3_inputs_spec-1_0_model_9:lm2": {
+      "chain_1": 0.8161
+    },
+    "rfd3_inputs_spec-1_0_model_0_retry_1_1:sample_1": {
+      "chain_1": 0.9353
+    },
+    "rfd3_inputs_spec-1_0_model_0_retry_1_1:sample_2": {
+      "chain_1": 0.8999
+    },
+    "rfd3_inputs_spec-1_0_model_0_retry_1_1:lm1": {
+      "chain_1": 0.8375
+    },
+    "rfd3_inputs_spec-1_0_model_0_retry_1_1:lm2": {
+      "chain_1": 0.7149
+    },
+    "bioemu_000:sample_1": {
+      "chain_1": 0.8568
+    },
+    "bioemu_000:sample_2": {
+      "chain_1": 0.7777
+    },
+    "bioemu_000:lm1": {
+      "chain_1": 0.795
+    },
+    "bioemu_000:lm2": {
+      "chain_1": 0.8322
+    },
+    "bioemu_001:sample_1": {
+      "chain_1": 0.8301
+    },
+    "bioemu_001:sample_2": {
+      "chain_1": 0.8119
+    },
+    "bioemu_001:lm1": {
+      "chain_1": 0.8447
+    },
+    "bioemu_001:lm2": {
+      "chain_1": 0.7757
+    },
+    "bioemu_002:sample_1": {
+      "chain_1": 0.8609
+    },
+    "bioemu_002:sample_2": {
+      "chain_1": 0.8362
+    },
+    "bioemu_002:lm1": {
+      "chain_1": 0.8112
+    },
+    "bioemu_002:lm2": {
+      "chain_1": 0.8088
+    },
+    "bioemu_005:sample_1": {
+      "chain_1": 0.7158
+    },
+    "bioemu_005:sample_2": {
+      "chain_1": 0.83
+    },
+    "bioemu_005:lm1": {
+      "chain_1": 0.5824
+    },
+    "bioemu_005:lm2": {
+      "chain_1": 0.8471
+    },
+    "bioemu_007:sample_1": {
+      "chain_1": 0.8278
+    },
+    "bioemu_007:sample_2": {
+      "chain_1": 0.8628
+    },
+    "bioemu_007:lm1": {
+      "chain_1": 0.7864
+    },
+    "bioemu_007:lm2": {
+      "chain_1": 0.8378
+    },
+    "bioemu_002_retry_1_3:sample_1": {
+      "chain_1": 0.8519
+    },
+    "bioemu_002_retry_1_3:sample_2": {
+      "chain_1": 0.902
+    },
+    "bioemu_002_retry_1_3:lm1": {
+      "chain_1": 0.8478
+    },
+    "bioemu_002_retry_1_3:lm2": {
+      "chain_1": 0.8454
+    },
+    "bioemu_003_retry_1_4:sample_1": {
+      "chain_1": 0.7621
+    },
+    "bioemu_003_retry_1_4:sample_2": {
+      "chain_1": 0.5786
+    },
+    "bioemu_003_retry_1_4:lm1": {
+      "chain_1": 0.8062
+    },
+    "bioemu_003_retry_1_4:lm2": {
+      "chain_1": 0.7937
+    },
+    "bioemu_000_retry_2_1:sample_1": {
+      "chain_1": 0.5785
+    },
+    "bioemu_000_retry_2_1:sample_2": {
+      "chain_1": 0.7905
+    },
+    "bioemu_000_retry_2_1:lm1": {
+      "chain_1": 0.8831
+    },
+    "bioemu_000_retry_2_1:lm2": {
+      "chain_1": 0.6801
+    },
+    "bioemu_001_retry_2_2:sample_1": {
+      "chain_1": 0.7188
+    },
+    "bioemu_001_retry_2_2:sample_2": {
+      "chain_1": 0.6899
+    },
+    "bioemu_001_retry_2_2:lm1": {
+      "chain_1": 0.8771
+    },
+    "bioemu_001_retry_2_2:lm2": {
+      "chain_1": 0.7975
+    },
+    "bioemu_002_retry_2_3:sample_1": {
+      "chain_1": 0.8025
+    },
+    "bioemu_002_retry_2_3:sample_2": {
+      "chain_1": 0.8456
+    },
+    "bioemu_002_retry_2_3:lm1": {
+      "chain_1": 0.8595
+    },
+    "bioemu_002_retry_2_3:lm2": {
+      "chain_1": 0.8065
+    }
+  },
+  "cutoff": 0.5,
+  "passed_ids": [
+    "rfd3_inputs_spec-1_0_model_0:sample_1",
+    "rfd3_inputs_spec-1_0_model_0:sample_2",
+    "rfd3_inputs_spec-1_0_model_0:lm1",
+    "rfd3_inputs_spec-1_0_model_0:lm2",
+    "rfd3_inputs_spec-1_0_model_1:sample_1",
+    "rfd3_inputs_spec-1_0_model_1:sample_2",
+    "rfd3_inputs_spec-1_0_model_1:lm1",
+    "rfd3_inputs_spec-1_0_model_1:lm2",
+    "rfd3_inputs_spec-1_0_model_2:sample_1",
+    "rfd3_inputs_spec-1_0_model_2:sample_2",
+    "rfd3_inputs_spec-1_0_model_2:lm1",
+    "rfd3_inputs_spec-1_0_model_2:lm2",
+    "rfd3_inputs_spec-1_0_model_3:sample_1",
+    "rfd3_inputs_spec-1_0_model_3:sample_2",
+    "rfd3_inputs_spec-1_0_model_3:lm1",
+    "rfd3_inputs_spec-1_0_model_3:lm2",
+    "rfd3_inputs_spec-1_0_model_4:sample_1",
+    "rfd3_inputs_spec-1_0_model_4:sample_2",
+    "rfd3_inputs_spec-1_0_model_4:lm1",
+    "rfd3_inputs_spec-1_0_model_4:lm2",
+    "rfd3_inputs_spec-1_0_model_6:sample_1",
+    "rfd3_inputs_spec-1_0_model_6:sample_2",
+    "rfd3_inputs_spec-1_0_model_6:lm1",
+    "rfd3_inputs_spec-1_0_model_6:lm2",
+    "rfd3_inputs_spec-1_0_model_7:sample_1",
+    "rfd3_inputs_spec-1_0_model_7:sample_2",
+    "rfd3_inputs_spec-1_0_model_7:lm1",
+    "rfd3_inputs_spec-1_0_model_7:lm2",
+    "rfd3_inputs_spec-1_0_model_8:sample_1",
+    "rfd3_inputs_spec-1_0_model_8:sample_2",
+    "rfd3_inputs_spec-1_0_model_8:lm1",
+    "rfd3_inputs_spec-1_0_model_8:lm2",
+    "rfd3_inputs_spec-1_0_model_9:sample_1",
+    "rfd3_inputs_spec-1_0_model_9:sample_2",
+    "rfd3_inputs_spec-1_0_model_9:lm1",
+    "rfd3_inputs_spec-1_0_model_9:lm2",
+    "rfd3_inputs_spec-1_0_model_0_retry_1_1:sample_1",
+    "rfd3_inputs_spec-1_0_model_0_retry_1_1:sample_2",
+    "rfd3_inputs_spec-1_0_model_0_retry_1_1:lm1",
+    "rfd3_inputs_spec-1_0_model_0_retry_1_1:lm2",
+    "bioemu_000:sample_1",
+    "bioemu_000:sample_2",
+    "bioemu_000:lm1",
+    "bioemu_000:lm2",
+    "bioemu_001:sample_1",
+    "bioemu_001:sample_2",
+    "bioemu_001:lm1",
+    "bioemu_001:lm2",
+    "bioemu_002:sample_1",
+    "bioemu_002:sample_2",
+    "bioemu_002:lm1",
+    "bioemu_002:lm2",
+    "bioemu_005:sample_1",
+    "bioemu_005:sample_2",
+    "bioemu_005:lm1",
+    "bioemu_005:lm2",
+    "bioemu_007:sample_1",
+    "bioemu_007:sample_2",
+    "bioemu_007:lm1",
+    "bioemu_007:lm2",
+    "bioemu_002_retry_1_3:sample_1",
+    "bioemu_002_retry_1_3:sample_2",
+    "bioemu_002_retry_1_3:lm1",
+    "bioemu_002_retry_1_3:lm2",
+    "bioemu_003_retry_1_4:sample_1",
+    "bioemu_003_retry_1_4:sample_2",
+    "bioemu_003_retry_1_4:lm1",
+    "bioemu_003_retry_1_4:lm2",
+    "bioemu_000_retry_2_1:sample_1",
+    "bioemu_000_retry_2_1:sample_2",
+    "bioemu_000_retry_2_1:lm1",
+    "bioemu_000_retry_2_1:lm2",
+    "bioemu_001_retry_2_2:sample_1",
+    "bioemu_001_retry_2_2:sample_2",
+    "bioemu_001_retry_2_2:lm1",
+    "bioemu_001_retry_2_2:lm2",
+    "bioemu_002_retry_2_3:sample_1",
+    "bioemu_002_retry_2_3:sample_2",
+    "bioemu_002_retry_2_3:lm1",
+    "bioemu_002_retry_2_3:lm2"
+  ]
+}
