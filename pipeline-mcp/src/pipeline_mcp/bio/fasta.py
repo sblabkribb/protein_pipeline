@@ -88,3 +88,35 @@ def to_fasta(records: list[FastaRecord]) -> str:
         lines.append(seq)
     return "\n".join(lines) + "\n"
 
+
+
+DEFAULT_PASTED_HEADER = "sequence"
+
+
+def normalise_fasta_text(text: str, *, header: str = DEFAULT_PASTED_HEADER) -> str:
+    """Give a pasted bare sequence the header that ``parse_fasta`` insists on.
+
+    The web UI puts a header-less sequence into the target box on BOTH paths:
+    pasting (frontend/guided.js:320 only trims) and choosing a file
+    (frontend/guided.js:317 writes the header-stripped sequence). ``parse_fasta``
+    then raises "Invalid FASTA: sequence line before header", so the very input the
+    textarea's own placeholder asks for could not be run.
+
+    Normalising here, at the request boundary, keeps ``parse_fasta`` strict for
+    everything that really is a FASTA file. Text that already starts with '>' is
+    returned untouched, so a real FASTA is never rewritten.
+    """
+    raw = str(text or "")
+    if not raw.strip():
+        return raw
+    if raw.lstrip().startswith(">"):
+        return raw
+    if any(line.lstrip().startswith(">") for line in raw.splitlines()):
+        # A '>' further down means this IS meant to be FASTA and only the first
+        # header is missing. Joining it into one sequence would silently glue the
+        # records together; let parse_fasta refuse it instead.
+        return raw
+    sequence = "".join(raw.split())
+    if not sequence:
+        return raw
+    return f">{header}\n{sequence}\n"
