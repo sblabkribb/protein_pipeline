@@ -194,3 +194,57 @@ docker compose -f docker-compose.frontend.yml up -d
 ```
 
 프론트엔드에서 API 베이스는 기본적으로 `/api`를 사용합니다.
+
+## 사이트 공지 띠 (notice.json)
+
+사용자에게 "무엇이 바뀌었는지" 알릴 때 쓰는 상단 띠입니다. **배포 없이 파일 하나만 고치면 됩니다.**
+
+```bash
+cd /opt/protein_pipeline/frontend
+
+# 1) 본보기를 임시 이름으로 복사해서 고친다 (바로 notice.json 으로 복사하면
+#    본보기 문구가 그 순간 실제 공지로 나갑니다)
+cp notice.example.json notice.json.new
+vi notice.json.new                     # id 와 문구를 바꾼다
+
+# 2) 읽을 수 있는 JSON 인지 확인한 뒤 자리에 옮긴다 (mv 는 한 번에 바뀝니다)
+python3 -m json.tool notice.json.new >/dev/null && mv notice.json.new notice.json
+
+# 3) 실제로 나가는지 본다
+curl -s https://rapid.kbiofoundry.kr/notice.json | python3 -m json.tool
+
+# 공지 내리기
+rm /opt/protein_pipeline/frontend/notice.json
+```
+
+재시작도, 빌드도, 배포도 필요 없습니다 — Caddy 가 `frontend/` 를 그대로 서빙합니다.
+
+### 알아 둘 것
+
+- `frontend/notice.json` 은 `.gitignore` 의 `*.json` 에 걸려 **추적되지 않습니다**. 그래서 배포 스크립트의
+  `git checkout --force` 와 `git clean -fd` 가 운영 중인 공지를 지우지 않습니다.
+- **`id` 를 바꿀 때마다 새 공지로 취급**됩니다. 전에 띠를 닫은 사람에게도 다시 뜹니다.
+  문구만 고치고 `id` 를 그대로 두면, 이미 닫은 사람에게는 다시 뜨지 않습니다.
+- 여러 건을 한 파일에 둘 수 있습니다: `{"notices": [ {...}, {...} ]}`. 날짜 창 안에 있고 **아직 닫지 않은
+  첫 번째** 공지가 뜨므로, 앞의 것을 닫은 사람에게는 다음 것이 보입니다.
+- **공지 내용은 로그인 없이도 보입니다.** 정적 파일이라 SSO 뒤가 아닙니다. 사람 이름, 내부 IP,
+  서버 경로 같은 것은 적지 마세요.
+- 파일이 없으면 Caddy 는 404 가 아니라 200 + `index.html` 을 돌려줍니다. 프런트엔드는 그 경우를
+  "공지 없음"으로 다루므로, 파일을 지우는 것만으로 안전하게 내려갑니다.
+- JSON 이 깨져 있으면 **띠만 안 뜨고 페이지는 정상 동작**합니다. 그래서 위 2) 의 `json.tool` 확인을 거치세요.
+
+### 필드
+
+| 필드 | 뜻 |
+|---|---|
+| `id` | **필수.** 공지를 구분하는 이름. 바꾸면 모두에게 다시 뜹니다. |
+| `level` | `info`(청록)·`warn`(주황)·`critical`(빨강). 모르는 값은 `info` 로 떨어집니다. |
+| `title_ko` / `title_en` | 굵은 한 줄. |
+| `message_ko` / `message_en` | 본문. **제목과 본문 중 적어도 하나**는 채워야 공지로 인정됩니다. |
+| `link` | `http(s)` 로 풀리는 주소만 나갑니다. 사이트 밖이면 새 탭으로 열립니다. |
+| `link_label_ko` / `link_label_en` | 링크에 쓸 글자. 비우면 주소가 그대로 보입니다. |
+| `starts_at` / `ends_at` | ISO 8601. 비우면 제한 없음. **읽을 수 없는 날짜도 제한 없음으로 봅니다** — 오타가 나면 공지가 안 끝나니, 올린 뒤 `json.tool` 로 확인하세요. |
+| `dismissible` | 기본 `true`. `false` 면 닫기 단추가 없습니다. |
+
+한쪽 언어만 채우면 두 언어 모두에 그 문구가 나갑니다. 띠는 아무리 길어도 화면 높이의 40%를 넘지 않고,
+넘치면 띠 안에서 스크롤됩니다.

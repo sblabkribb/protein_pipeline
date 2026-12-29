@@ -1,0 +1,14 @@
+{
+  "id": "example-replace-me",
+  "level": "info",
+  "title_ko": "본보기입니다 - 이 파일을 그대로 올리지 마세요",
+  "title_en": "This is a template - do not publish it as it stands",
+  "message_ko": "id 와 문구를 바꾼 다음 notice.json 으로 옮기세요. 쓰는 법은 docs/runbook.md 의 '사이트 공지 띠' 를 보세요.",
+  "message_en": "Change the id and the wording, then move this to notice.json. See 'Site notice' in docs/runbook.md.",
+  "link": "",
+  "link_label_ko": "",
+  "link_label_en": "",
+  "starts_at": "",
+  "ends_at": "",
+  "dismissible": true
+}

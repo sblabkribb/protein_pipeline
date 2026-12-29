@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import re
 
+from .bio.fasta import normalise_fasta_text
 from .models import PipelineRequest
 
 
@@ -408,7 +409,11 @@ def route_prompt(prompt: str) -> dict[str, object]:
 def request_from_prompt(*, prompt: str, target_fasta: str, target_pdb: str) -> PipelineRequest:
     routed = route_prompt(prompt)
     kwargs = dict(routed)
-    return PipelineRequest(target_fasta=target_fasta or "", target_pdb=target_pdb or "", **kwargs)  # type: ignore[arg-type]
+    return PipelineRequest(
+        target_fasta=normalise_fasta_text(target_fasta or ""),
+        target_pdb=target_pdb or "",
+        **kwargs,
+    )  # type: ignore[arg-type]
 
 
 def _normalize_contig(raw: str) -> str:

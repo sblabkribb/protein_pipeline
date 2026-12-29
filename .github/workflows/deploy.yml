@@ -61,7 +61,8 @@ jobs:
             pipeline-mcp/tests/test_council_skills.py \
             pipeline-mcp/tests/test_literature.py \
             pipeline-mcp/tests/test_surrogate_triage.py \
-            pipeline-mcp/tests/test_proteinmpnn_gpu_http.py
+            pipeline-mcp/tests/test_proteinmpnn_gpu_http.py \
+            pipeline-mcp/tests/test_pasted_sequence.py
 
       - name: Run frontend deployment checks
         run: |
@@ -89,6 +90,7 @@ jobs:
             frontend/tests/login-bootstrap.test.js \
             frontend/tests/mcp-tab.test.js \
             frontend/tests/runpod-admin.test.js \
+            frontend/tests/notice.test.js \
             frontend/tests/render-safety.test.js
           (cd frontend && node --test tests/logout-bridge.test.js)
           npm --prefix frontend run build

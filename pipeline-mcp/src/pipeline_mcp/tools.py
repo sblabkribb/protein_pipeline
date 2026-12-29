@@ -21,6 +21,7 @@ from .af2_utils import af2_error_is_missing_pdb_outputs
 from .af2_utils import af2_error_is_server_failure
 from .bio.fasta import FastaRecord
 from .bio.fasta import parse_fasta
+from .bio.fasta import normalise_fasta_text
 from .bio.ligand_text import normalize_diffdock_ligand_inputs
 from .bio.residue_exposure import classify_residues as _classify_residues
 from .bio.sdf import append_ligand_pdb
@@ -7772,7 +7773,7 @@ def _export_results_package(
 def pipeline_request_from_args(
     args: dict[str, Any], *, strict_target: bool = True
 ) -> PipelineRequest:
-    target_fasta = _as_text(args.get("target_fasta"))
+    target_fasta = normalise_fasta_text(_as_text(args.get("target_fasta")))
     target_pdb = _as_text(resolve_structure_input(args.get("target_pdb")))
     evolution_mode = _as_bool(args.get("evolution_mode"), False)
     evolution_initial_samples = _as_int(args.get("evolution_initial_samples"), 30)
