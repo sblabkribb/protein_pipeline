@@ -48,6 +48,9 @@ rfd3-runpod/
 !/figures/benchmark/*.pdf
 *.json
 !/frontend/package-lock.json
+# 사이트 공지 띠의 본보기. 실제 공지(frontend/notice.json)는 위의 *.json 에 걸려
+# 추적되지 않는다 - 그래야 배포의 git clean -fd 가 운영자가 띄운 공지를 지우지 않는다.
+!/frontend/notice.example.json
 # 모델 레지스트리의 런타임 미러. 산출물이 아니라 배포되어야 하는 소스다 -
 # 이 파일이 없으면 서비스가 YAML 로 넘어가고 PyYAML 없는 환경에서 죽는다.
 !/pipeline-mcp/src/pipeline_mcp/model_registry/*.json
