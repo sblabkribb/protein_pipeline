@@ -4662,7 +4662,7 @@ class PipelineRunner:
                             paths,
                             stage="mmseqs_msa",
                             state="running",
-                            detail=f"runpod_job_id={job_id}",
+                            detail=f"job_id={job_id}",
                         ),
                     ),
                 )
@@ -5672,7 +5672,7 @@ class PipelineRunner:
                                     paths,
                                     stage="rfd3",
                                     state="running",
-                                    detail=f"runpod_job_id={job_id}",
+                                    detail=f"job_id={job_id}",
                                 )
 
                             try:
@@ -6982,7 +6982,7 @@ class PipelineRunner:
                                     paths,
                                     stage="bioemu",
                                     state="running",
-                                    detail=f"runpod_job_id={job_id}",
+                                    detail=f"job_id={job_id}",
                                 )
 
                             try:
@@ -7299,7 +7299,7 @@ class PipelineRunner:
                             paths,
                             stage="af2_target",
                             state="running",
-                            detail=f"runpod_job_id={job_id}",
+                            detail=f"job_id={job_id}",
                         )
 
                     target_seq = target_record.sequence
@@ -8228,7 +8228,7 @@ class PipelineRunner:
                                     paths,
                                     stage="wt_af2",
                                     state="running",
-                                    detail=f"runpod_job_id={job_id} seq_id={seq_id}",
+                                    detail=f"job_id={job_id} seq_id={seq_id}",
                                 )
 
                             try:
@@ -8499,7 +8499,7 @@ class PipelineRunner:
                                 paths,
                                 stage="diffdock",
                                 state="running",
-                                detail=f"runpod_job_id={job_id}",
+                                detail=f"job_id={job_id}",
                             )
 
                         diffdock_out = self.diffdock.dock(
@@ -9311,7 +9311,7 @@ class PipelineRunner:
                             paths,
                             stage="af2_pooled_tiers",
                             state="running",
-                            detail=f"runpod_job_id={job_id} seq_id={seq_id}",
+                            detail=f"job_id={job_id} seq_id={seq_id}",
                         )
 
                 def _predict_af2_batch(
@@ -10278,7 +10278,7 @@ class PipelineRunner:
                                         paths,
                                         stage=stage,
                                         state="running",
-                                        detail=f"runpod_job_id={job_id} backbone={bb_id}",
+                                        detail=f"job_id={job_id} backbone={bb_id}",
                                     ),
                                 ),
                             ),
@@ -11058,7 +11058,7 @@ class PipelineRunner:
                                     paths,
                                     stage=f"af2_{tier_str}",
                                     state="running",
-                                    detail=f"runpod_job_id={job_id} seq_id={seq_id}",
+                                    detail=f"job_id={job_id} seq_id={seq_id}",
                                 )
 
                         def _predict_af2_batch(

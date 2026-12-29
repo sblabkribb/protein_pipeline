@@ -903,7 +903,7 @@ def _run_af2_predict(
             paths,
             stage="af2",
             state="running",
-            detail=f"runpod_job_id={job_id} seq_id={seq_id}",
+            detail=f"job_id={job_id} seq_id={seq_id}",
         )
 
     try:
@@ -1234,7 +1234,7 @@ def _run_diffdock(runner: PipelineRunner, arguments: dict[str, Any]) -> dict[str
     def _on_job_id(job_id: str) -> None:
         write_json(diffdock_dir / "runpod_job.json", {"job_id": job_id})
         set_status(
-            paths, stage="diffdock", state="running", detail=f"runpod_job_id={job_id}"
+            paths, stage="diffdock", state="running", detail=f"job_id={job_id}"
         )
 
     try:
