@@ -30,7 +30,18 @@ ESM_MODEL_NAME=facebook/esm2_t6_8M_UR50D
 ESM_BATCH_SIZE=64
 ESM_MAX_LENGTH=1024
 HF_HOME=/workspace/hf_cache
-TRANSFORMERS_CACHE=/workspace/hf_cache
+HF_HUB_CACHE=/workspace/hf_cache
+```
+
+The worker only loads models it has been told about: the built-in
+`facebook/esm2_t6_8M_UR50D`, whatever `ESM_MODEL_NAME` names, and any extra
+names in `ESM_ALLOWED_MODELS` (comma-separated). A request for another
+`model_name` is refused before anything is downloaded, with HTTP 400 in HTTP
+mode. To run `scripts/11_train_reward_model.py`, which asks for larger models,
+start the worker with:
+
+```bash
+ESM_ALLOWED_MODELS=facebook/esm2_t33_650M_UR50D,facebook/esm2_t30_150M_UR50D
 ```
 
 ## RAPID Configuration
@@ -89,9 +100,13 @@ array named `embeddings`.
 cd /opt/protein_pipeline-work/workers/esm_embedding
 python -m venv .venv
 . .venv/bin/activate
+pip install torch==2.14.1 --index-url https://download.pytorch.org/whl/cu126
 pip install -r requirements.txt
 uvicorn http_server:app --host 0.0.0.0 --port 18170
 ```
+
+The first `pip install` picks the CUDA 12.6 build. Without it, pip takes the
+CUDA 13 build from PyPI, which needs NVIDIA driver 580 or newer.
 
 Validate:
 

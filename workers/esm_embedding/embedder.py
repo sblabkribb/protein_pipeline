@@ -14,7 +14,9 @@ import torch
 from transformers import AutoTokenizer, EsmModel
 
 
-DEFAULT_MODEL_NAME = os.environ.get("ESM_MODEL_NAME", "facebook/esm2_t6_8M_UR50D")
+#: RAPID 클라이언트가 늘 보내는 모델. 워커 설정과 무관하게 받아들인다.
+BUILTIN_MODEL_NAME = "facebook/esm2_t6_8M_UR50D"
+DEFAULT_MODEL_NAME = os.environ.get("ESM_MODEL_NAME", BUILTIN_MODEL_NAME)
 
 
 _TOKENIZER: AutoTokenizer | None = None
@@ -38,6 +40,17 @@ def idle_unload_s() -> float:
         return max(0.0, float(raw))
     except (TypeError, ValueError):
         return DEFAULT_IDLE_UNLOAD_S
+
+
+class ModelNotAllowedError(ValueError):
+    """요청한 모델이 허용 목록에 없다."""
+
+
+def allowed_model_names() -> set[str]:
+    """받아들일 모델 이름. 콤마로 구분한 ``ESM_ALLOWED_MODELS`` 로 더한다."""
+    extra = os.environ.get("ESM_ALLOWED_MODELS", "").split(",")
+    names = (BUILTIN_MODEL_NAME, DEFAULT_MODEL_NAME, *extra)
+    return {name.strip() for name in names if name.strip()}
 
 
 def unload_model() -> bool:
@@ -174,6 +187,12 @@ def embed_payload(payload: dict[str, Any]) -> dict[str, Any]:
 
     start = time.monotonic()
     model_name = str(payload.get("model_name") or DEFAULT_MODEL_NAME).strip() or DEFAULT_MODEL_NAME
+    # from_pretrained 는 이름이 가리키는 저장소를 내려받아 연다. 그 전에 거른다.
+    if model_name not in allowed_model_names():
+        raise ModelNotAllowedError(
+            f"model_name {model_name!r} is not allowed; "
+            "list it in ESM_ALLOWED_MODELS on the worker to enable it"
+        )
     batch_size = max(1, int(payload.get("batch_size") or os.environ.get("ESM_BATCH_SIZE", "64")))
     max_length = max(1, int(payload.get("max_length") or os.environ.get("ESM_MAX_LENGTH", "1024")))
     items = parse_sequences(payload.get("sequences"))
