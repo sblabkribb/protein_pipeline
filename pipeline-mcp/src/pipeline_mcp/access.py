@@ -51,6 +51,10 @@ def run_visible(user: dict[str, Any] | None, run_id: object) -> bool:
     if user is None or is_admin(user):
         return True
     rid = str(run_id or "")
+    if "/" in rid or "\\" in rid:
+        # Ownership is read from the start of the name, so "mine/../theirs"
+        # would pass as mine.
+        return False
     if not rid.startswith(safe_run_prefix(str(user.get("username") or "user")) + "_"):
         return False
     return not any(rid.startswith(f"{prefix}_") for prefix in user.get("nested_run_prefixes") or ())

@@ -296,7 +296,7 @@ def delete_run(output_root: str, run_id: str) -> dict[str, object]:
 
 
 def load_status(output_root: str, run_id: str) -> dict[str, object] | None:
-    path = Path(output_root).resolve() / run_id / "status.json"
+    path = resolve_run_path(output_root, run_id, "status.json")
     if not path.exists():
         return None
     data = read_json(path)
