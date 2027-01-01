@@ -4,6 +4,7 @@ from typing import Any
 
 from fastapi import FastAPI, HTTPException
 
+from embedder import ModelNotAllowedError
 from embedder import embed_payload
 from embedder import idle_unload_s
 from embedder import start_idle_reaper
@@ -23,7 +24,10 @@ def healthz() -> dict[str, Any]:
 
 @app.post("/embed")
 def embed(payload: dict[str, Any]) -> dict[str, Any]:
-    result = embed_payload(payload)
+    try:
+        result = embed_payload(payload)
+    except ModelNotAllowedError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
     if not result.get("ok", False):
         raise HTTPException(status_code=500, detail=result)
     return result
