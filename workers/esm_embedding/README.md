@@ -30,7 +30,7 @@ ESM_MODEL_NAME=facebook/esm2_t6_8M_UR50D
 ESM_BATCH_SIZE=64
 ESM_MAX_LENGTH=1024
 HF_HOME=/workspace/hf_cache
-TRANSFORMERS_CACHE=/workspace/hf_cache
+HF_HUB_CACHE=/workspace/hf_cache
 ```
 
 The worker only loads models it has been told about: the built-in
@@ -100,9 +100,13 @@ array named `embeddings`.
 cd /opt/protein_pipeline-work/workers/esm_embedding
 python -m venv .venv
 . .venv/bin/activate
+pip install torch==2.14.1 --index-url https://download.pytorch.org/whl/cu126
 pip install -r requirements.txt
 uvicorn http_server:app --host 0.0.0.0 --port 18170
 ```
+
+The first `pip install` picks the CUDA 12.6 build. Without it, pip takes the
+CUDA 13 build from PyPI, which needs NVIDIA driver 580 or newer.
 
 Validate:
 
