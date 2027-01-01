@@ -10,6 +10,7 @@ import requests
 from cryptography.fernet import Fernet
 from cryptography.fernet import InvalidToken
 
+from .access import user_storage_key
 from .clients.runpod import RunPodClient
 from .net_guard import UnsafeEndpointError
 from .net_guard import require_public_https_url
@@ -105,13 +106,20 @@ def _normalize_scope(value: object | None) -> str:
     raise ValueError("scope must be one of: global, user")
 
 
-def _normalize_scope_user(value: object | None) -> str:
-    raw = str(value or "").strip().lower()
+def _scope_user(value: object | None) -> str:
+    """The exact username: two accounts never share a personal scope."""
+    username = str(value or "").strip()
+    if not username:
+        raise ValueError("user_id is required for user-scoped model providers")
+    return username
+
+
+def _legacy_user_dir(username: str) -> str:
+    """Directory used before usernames were kept apart ("kim.a" and "kim_a" shared one)."""
+    raw = username.lower()
     key = "".join(ch if ch.isalnum() else "_" for ch in raw).strip("_")
     while "__" in key:
         key = key.replace("__", "_")
-    if not key:
-        raise ValueError("user_id is required for user-scoped model providers")
     return key[:96]
 
 
@@ -168,7 +176,7 @@ class ModelProviderStore:
         key = self._normalize_model_key(model_key, allow_custom=True)
         data = self._load()
         stored = data.get(key)
-        user_key = _normalize_scope_user(user_id) if user_id else ""
+        user_key = _scope_user(user_id) if user_id else ""
         user_data = self._load_user(user_key) if user_key else {}
         user_stored = user_data.get(key)
         if key in MODEL_SPEC_BY_KEY:
@@ -233,7 +241,7 @@ class ModelProviderStore:
         trusted: bool = True,
     ) -> dict[str, Any]:
         target_scope = _normalize_scope(scope)
-        user_key = _normalize_scope_user(user_id) if target_scope == "user" else ""
+        user_key = _scope_user(user_id) if target_scope == "user" else ""
         data = self._load_for_scope(target_scope, user_key)
         key = self._normalize_model_key(model_key, allow_custom=True)
         custom_requested = bool(payload.get("custom")) or "label" in payload
@@ -503,7 +511,18 @@ class ModelProviderStore:
     def _load_user(self, user_id: str | None) -> dict[str, dict[str, Any]]:
         if not user_id:
             return {}
-        return self._load_path(self._user_path(_normalize_scope_user(user_id)))
+        username = _scope_user(user_id)
+        path = self._user_path(username)
+        if path.exists():
+            return self._load_path(path)
+        # Saved before the split: take only what this user saved. The old file
+        # stays as it is, because it may hold somebody else's settings too.
+        legacy = self._load_path(self.root / "users" / _legacy_user_dir(username) / "providers.json")
+        return {
+            key: record
+            for key, record in legacy.items()
+            if str(record.get("updated_by") or "") == username
+        }
 
     def _load_for_scope(self, scope: str, user_key: str = "") -> dict[str, dict[str, Any]]:
         target_scope = _normalize_scope(scope)
@@ -541,8 +560,8 @@ class ModelProviderStore:
         except Exception:
             pass
 
-    def _user_path(self, user_key: str) -> Path:
-        return self.root / "users" / _normalize_scope_user(user_key) / "providers.json"
+    def _user_path(self, username: str) -> Path:
+        return self.root / "users" / f"id-{user_storage_key({'username': username})}" / "providers.json"
 
     def _fernet(self) -> Fernet:
         self.root.mkdir(parents=True, exist_ok=True)

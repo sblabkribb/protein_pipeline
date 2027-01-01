@@ -1,7 +1,10 @@
 from __future__ import annotations
 
+import json
 from pathlib import Path
 from types import SimpleNamespace
+
+import pytest
 
 from pipeline_mcp.model_providers import ModelProviderStore
 from pipeline_mcp.model_providers import build_provider_summary
@@ -112,6 +115,70 @@ def test_user_override_does_not_change_global_default(tmp_path):
     assert alice_provider["scope_user"] == "alice"
     assert bob_provider["provider_type"] == "runpod"
     assert bob_provider["endpoint_id"] == "global-rfd3"
+
+
+PERSONAL = {"provider_type": "http_api", "base_url": "http://gpu-a.example:18162", "token": "token-a"}
+
+
+def _save_personal(store, username, **changes):
+    return store.upsert(
+        "esmfold", {**PERSONAL, **changes}, actor=username, scope="user", user_id=username
+    )
+
+
+@pytest.mark.parametrize("other", ["kim_a", "kim-a", "Kim.a", "kim..a"])
+def test_similar_usernames_do_not_share_personal_providers(tmp_path, other):
+    store = ModelProviderStore(tmp_path)
+    _save_personal(store, "kim.a")
+
+    seen = store.get_effective("esmfold", include_secret=True, user_id=other)
+    assert seen["scope"] == "global"
+    assert seen["base_url"] != PERSONAL["base_url"]
+    assert seen["token"] != "token-a"
+
+    _save_personal(store, other, base_url="http://gpu-b.example:18162", token="token-b")
+    mine = store.get_effective("esmfold", include_secret=True, user_id="kim.a")
+    assert (mine["base_url"], mine["token"]) == (PERSONAL["base_url"], "token-a")
+    assert mine["scope_user"] == "kim.a"
+
+
+def _write_shared_user_file(tmp_path, store):
+    """The layout before usernames were kept apart: one file for kim.a and kim_a."""
+    def record(key, owner, host):
+        return {"model_key": key, "provider_type": "http_api", "enabled": True,
+                "base_url": f"http://{host}.example:18162", "updated_by": owner,
+                "token_encrypted": store._encrypt(f"token-{host}")}
+
+    path = tmp_path / "_model_providers" / "users" / "kim_a" / "providers.json"
+    path.parent.mkdir(parents=True)
+    path.write_text(json.dumps({"providers": {
+        "esmfold": record("esmfold", "kim.a", "gpu-dot"),
+        "rfd3": record("rfd3", "kim_a", "gpu-underscore"),
+    }}), encoding="utf-8")
+
+
+def test_settings_saved_before_the_split_stay_with_whoever_saved_them(tmp_path):
+    store = ModelProviderStore(tmp_path)
+    _write_shared_user_file(tmp_path, store)
+
+    dot = {k: store.get_effective(k, include_secret=True, user_id="kim.a") for k in ("esmfold", "rfd3")}
+    under = {k: store.get_effective(k, include_secret=True, user_id="kim_a") for k in ("esmfold", "rfd3")}
+
+    assert (dot["esmfold"]["base_url"], dot["esmfold"]["token"]) == ("http://gpu-dot.example:18162", "token-gpu-dot")
+    assert dot["rfd3"]["scope"] == "global"
+    assert under["rfd3"]["token"] == "token-gpu-underscore"
+    assert under["esmfold"]["scope"] == "global"
+
+
+def test_saving_after_the_split_keeps_everyones_earlier_settings(tmp_path):
+    store = ModelProviderStore(tmp_path)
+    _write_shared_user_file(tmp_path, store)
+
+    store.upsert("bioemu", PERSONAL, actor="kim_a", scope="user", user_id="kim_a")
+
+    assert store.get_effective("rfd3", user_id="kim_a")["scope"] == "user"
+    assert store.get_effective("bioemu", user_id="kim_a")["scope"] == "user"
+    assert store.get_effective("esmfold", user_id="kim.a")["scope"] == "user"
 
 
 def test_provider_tools_list_and_update_model_providers(tmp_path):

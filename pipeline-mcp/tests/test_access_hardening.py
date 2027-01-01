@@ -29,6 +29,7 @@ from pipeline_mcp.pat_store import PatConfig
 from pipeline_mcp.pat_store import PatStore
 from pipeline_mcp.session_auth import SessionConfig
 from pipeline_mcp.session_auth import SessionManager
+from pipeline_mcp.storage import load_status
 from pipeline_mcp.tools import ToolDispatcher
 from pipeline_mcp.tools import pipeline_request_from_args
 
@@ -77,6 +78,22 @@ def server(monkeypatch, tmp_path, auth):
 def test_every_tool_refuses_somebody_elses_run(server, name, run_id):
     with pytest.raises(AuthError):
         server._call_tool_for_user(dict(ALICE), name, {"run_id": run_id})
+
+
+@pytest.mark.parametrize("name", ["pipeline.status", "pipeline.read_artifact", "pipeline.cancel_run"])
+@pytest.mark.parametrize("run_id", ["alice_one/../bob_three", "alice_one\\..\\bob_three"])
+def test_own_prefix_does_not_open_a_path_to_another_run(server, name, run_id):
+    with pytest.raises(AuthError):
+        server._call_tool_for_user(dict(ALICE), name, {"run_id": run_id})
+
+
+def test_status_is_read_only_from_a_real_run_id(tmp_path):
+    (tmp_path / "outputs" / "alice_one").mkdir(parents=True)
+    (tmp_path / "outputs" / "bob_three").mkdir()
+    (tmp_path / "outputs" / "bob_three" / "status.json").write_text('{"state": "completed"}')
+    with pytest.raises(ValueError):
+        load_status(str(tmp_path / "outputs"), "alice_one/../bob_three")
+    assert load_status(str(tmp_path / "outputs"), "bob_three") == {"state": "completed"}
 
 
 def test_compare_refuses_a_foreign_baseline_and_never_picks_one(server):
