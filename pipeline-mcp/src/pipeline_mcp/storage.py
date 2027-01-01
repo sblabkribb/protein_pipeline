@@ -248,6 +248,10 @@ _EVOLUTION_SUBRUN_RE = re.compile(
 _CATH_RUN_RE = re.compile(r"^cath_(?:train|val|test)_.+")
 
 
+def is_cath_run(run_id: str) -> bool:
+    return bool(_CATH_RUN_RE.search(run_id))
+
+
 def list_runs(
     output_root: str,
     *,

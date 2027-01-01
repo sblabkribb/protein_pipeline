@@ -1,7 +1,7 @@
 """Replay a finished or interrupted run from its saved request.json.
 
-Mirrors pipeline_mcp.run_recovery._resume_one: the request payload is reused
-verbatim so the request hash - and therefore every upstream stage cache - is
+Mirrors pipeline_mcp.run_recovery._resume_one: the run is continued by the tool
+that started it, and the request payload is reused verbatim so the request hash - and therefore every upstream stage cache - is
 preserved. Intended to be launched with the pipeline-mcp service's own
 EnvironmentFile so client credentials come from the same place the service
 reads them.
@@ -24,6 +24,7 @@ if len(sys.argv) > 2 and str(sys.argv[2]).strip():
     os.environ["PIPELINE_OUTPUT_ROOT"] = str(sys.argv[2]).strip()
 
 from pipeline_mcp.app import build_runner  # noqa: E402
+from pipeline_mcp.run_recovery import replay_call  # noqa: E402
 from pipeline_mcp.tools import ToolDispatcher  # noqa: E402
 
 
@@ -40,7 +41,7 @@ def main() -> int:
     if not isinstance(payload, dict):
         print(f"[replay] {run_id}: request.json is not an object", file=sys.stderr)
         return 1
-    payload["run_id"] = run_id
+    tool, arguments = replay_call(payload, run_id)
 
     # pipeline.run refuses a run whose status is still "running" (duplicate-job
     # guard), which is exactly the state an interrupted run is left in.
@@ -53,8 +54,8 @@ def main() -> int:
         status["state"] = "interrupted"
         status_path.write_text(json.dumps(status), encoding="utf-8")
 
-    print(f"[replay] starting run_id={run_id}", flush=True)
-    result = ToolDispatcher(build_runner()).call_tool("pipeline.run", payload)
+    print(f"[replay] starting run_id={run_id} with {tool}", flush=True)
+    result = ToolDispatcher(build_runner()).call_tool(tool, arguments)
     print("[replay] finished:", json.dumps(result, default=str)[:800], flush=True)
     return 0
 

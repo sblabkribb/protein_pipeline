@@ -852,6 +852,32 @@ def _run_with_auto_retry(
             attempt += 1
 
 
+def _recorded_af2_jobs(paths: RunPaths, request: dict[str, Any]) -> dict[str, str]:
+    """Jobs already submitted for this exact request, by sequence id.
+
+    A job is only reused for the input it was started with; otherwise another
+    sequence's structure would be returned as the answer.
+    """
+    saved = _load_json_file(paths.request_json) or {}
+    same = all(
+        saved.get(key) == request.get(key)
+        for key in (
+            "target_fasta",
+            "target_pdb",
+            "af2_model_preset",
+            "af2_db_preset",
+            "af2_max_template_date",
+            "af2_extra_flags",
+            "af2_provider_effective",
+        )
+    )
+    recorded = _load_json_file(paths.root / "af2" / "runpod_jobs.json") or {}
+    jobs = recorded.get("jobs")
+    if not same or not isinstance(jobs, dict):
+        return {}
+    return {str(seq_id): str(job_id) for seq_id, job_id in jobs.items() if job_id}
+
+
 def _run_af2_predict(
     runner: PipelineRunner, arguments: dict[str, Any], *, standalone_gabia: bool = False
 ) -> dict[str, Any]:
@@ -890,12 +916,17 @@ def _run_af2_predict(
         "af2_extra_flags": extra_flags,
         "af2_provider": requested_provider,
         "af2_provider_effective": effective_provider,
+        "af2_batch_size": af2_batch_size,
+        "auto_recover": auto_recover,
         "dry_run": dry_run,
     }
+    jobs: dict[str, str] = {}
+    if _as_bool(arguments.get("resume_jobs"), False):
+        jobs = _recorded_af2_jobs(paths, request_payload)
+    resume_kwargs = {"resume_job_ids": dict(jobs)} if jobs else {}
     write_json(paths.request_json, _safe_json(request_payload))
 
     af2_dir = ensure_dir(paths.root / "af2")
-    jobs: dict[str, str] = {}
 
     def _on_job_id(seq_id: str, job_id: str) -> None:
         jobs[seq_id] = job_id
@@ -988,6 +1019,7 @@ def _run_af2_predict(
                             max_template_date=max_template_date,
                             extra_flags=extra_flags,
                             on_job_id=_on_job_id,
+                            **resume_kwargs,
                         )
                     except TypeError:
                         chunk_results = af2_client.predict(
